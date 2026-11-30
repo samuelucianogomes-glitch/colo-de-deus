@@ -252,7 +252,7 @@ body.solo .only-solo{display:block}
 
   <h2 class="sec-title only-formador">Vídeo para enviar</h2>
   <div class="video-panel only-formador">
-    <p class="hint">Escolha o formando na tripulação e grave. O jogo roda sozinho e vira um vídeo para baixar e mandar. O vídeo é um resumo de cerca de 30 segundos, bom para Instagram e WhatsApp. A gravação acontece em tempo real: deixe esta aba aberta e visível até o fim. Adicione a foto antes, porque ela aparece no anúncio final.</p>
+    <p class="hint">Escolha o formando na tripulação e grave. O jogo roda sozinho e vira um vídeo para baixar e mandar. O vídeo roda na velocidade normal, com tempo para ler cada balão (cerca de 3 minutos; a pegadinha do Game Over tem uns 2 minutos e 15 segundos). A gravação acontece em tempo real: deixe esta aba aberta e visível até o fim. Adicione a foto antes, porque ela aparece no anúncio final.</p>
     <div class="row">
       <button class="btn" id="btnRecReal" type="button">Gravar vídeo da missão: <span id="recWho">Paulo Felipe</span></button>
       <button class="btn ghost" id="btnRecFake" type="button">Gravar pegadinha: Game Over</button>
@@ -939,9 +939,9 @@ const P = { x: 64, y: 0, vx: 0, vy: 0, w: 22, h: 46, onGround: true, face: 1, an
 let state = 'intro', attempt = 1, camX = 0, tick = 0, stateT = 0, banner = 0, coinCount = 0;
 let particles = [], autoTimer = null, pitFallen = false, storyDur = 0, skipStory = false, lastFallInPit = false;
 let enemies = [], rockets = [], regra = [], popups = [], invuln = 0, storyItem = null, storyLabelTxt = '', rec = null, nextZone = 0, warpX = 0;
-/* Durações em atualizações (60 por segundo). No vídeo resumido (~30 s) tudo é mais curto e a caminhada é acelerada. */
-const DUR = { clear: 210, clearRec: 26, storyRec: 66, title: 100, fell: 80, gameover: 330, won: 270 };
-const ups = () => !rec ? 1 : state === 'play' ? 6 : (state === 'warpin' || state === 'warpout') ? 4 : (state === 'falling' || state === 'winning') ? 2 : 1;
+/* Durações em atualizações (60 por segundo). O vídeo roda na velocidade normal, com tempo para ler cada balão. */
+const DUR = { clear: 210, title: 150, fell: 240, gameover: 330, won: 360 };
+const ups = () => 1;
 const keys = { left: false, right: false, jump: false };
 const isAuto = () => !!rec || $('modeAuto').checked;
 const person = () => PEOPLE[cur];
@@ -1004,7 +1004,7 @@ function zoneAt(x) { let k = 0; zones.forEach((z, i) => { if (i && x >= z.px) k 
 function openStory(item, label) {
   state = 'story'; stateT = 0; skipStory = false;
   storyItem = item; storyLabelTxt = label;
-  storyDur = rec ? DUR.storyRec : Math.round((2400 + (item.titulo.length + item.sub.length) * 42) / (1000 / 60));
+  storyDur = Math.round(((rec ? 3200 : 2400) + (item.titulo.length + item.sub.length) * (rec ? 55 : 42)) / (1000 / 60));
   $('storyLabel').textContent = label;
   $('storyTitle').textContent = item.titulo;
   $('storyText').textContent = item.sub;
@@ -1178,7 +1178,7 @@ function update() {
     else { physics(0, false, false); P.scale = Math.max(0, P.scale - 0.035); }
     if (P.scale <= 0) { state = 'phaseclear'; stateT = 0; skipStory = false; sfx.clear(); }
   } else if (state === 'phaseclear') {
-    if (stateT > (rec ? DUR.clearRec : DUR.clear) || skipStory) {
+    if (stateT > DUR.clear || skipStory) {
       const nova = zones[nextZone].fase !== zones[curZone].fase;
       curZone = nextZone; state = 'warpout'; stateT = 0; skipStory = false;
       P.x = warpX - P.w / 2; P.y = 9 * T - P.h; P.vx = P.vy = 0; P.onGround = true; P.face = 1; P.scale = 0;
@@ -1803,7 +1803,7 @@ function centerText(t, y, font, col) { ctx.font = font; ctx.textAlign = 'center'
 function drawStoryCanvas() {
   const it = storyItem; if (!it) return;
   const bw = 580, x0 = (W - bw) / 2, y0 = 14, tx = x0 + 128, tw = bw - 146;
-  const sumario = !!rec && it.curto;
+  const sumario = false;
   ctx.font = sumario ? '800 19px Nunito, sans-serif' : '700 15px Nunito, sans-serif'; const lines = wrapLines(sumario ? it.curto : it.sub, tw);
   const h = Math.max(122, 62 + lines.length * 19 + 14);
   const a = Math.min(1, stateT / 12);
@@ -1887,7 +1887,7 @@ function drawTunnel(t, col, alpha) {
 }
 function drawPhaseClear() {
   const t = stateT, a = Math.min(1, t / 8);
-  drawTunnel(t * (rec ? 3 : 1), FASES[zones[nextZone].fase].cor, a);
+  drawTunnel(t, FASES[zones[nextZone].fase].cor, a);
   if (t < 12) { ctx.fillStyle = `rgba(255,255,255,${0.85 * (1 - t / 12)})`; ctx.fillRect(0, 0, W, H); }
   ctx.globalAlpha = a; veil(0.25);
   ctx.shadowColor = GOLD; ctx.shadowBlur = 20;
