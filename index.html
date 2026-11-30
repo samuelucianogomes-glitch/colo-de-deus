@@ -125,6 +125,9 @@ body.solo #touch .tbtn{pointer-events:auto;opacity:.82}
 body.solo .solobar{display:flex}
 .sbtn{font:800 10px var(--display);letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--line);border-radius:999px;padding:6px 10px;background:rgba(10,12,42,.78);color:var(--fg);cursor:pointer}
 .sbtn:focus-visible{outline:3px solid var(--magenta);outline-offset:2px}
+.only-solo{display:none}
+body.solo .only-solo{display:block}
+@media (hover:hover) and (pointer:fine){body.solo #touch{display:none!important}}
 .rotate-hint{display:none;position:absolute;bottom:14px;left:50%;transform:translateX(-50%);font-size:13px;color:var(--muted);white-space:nowrap}
 @media (orientation: portrait){body.solo .rotate-hint{display:block}}
 </style>
@@ -171,6 +174,7 @@ body.solo .solobar{display:flex}
         <p id="introInfo"></p>
         <p>Atravesse o espaço, colete os átomos e reviva cada passo do caminho. No fim, uma surpresa.</p>
         <button class="btn" id="btnStart">Começar missão</button>
+        <p class="small only-solo">No computador: ← → andam e espaço pula. No celular: use os botões na tela.</p>
       </div>
     </div>
 
@@ -210,7 +214,6 @@ body.solo .solobar{display:flex}
     </div>
 
     <div class="solobar" id="soloBar">
-      <button class="sbtn" id="sbMode" type="button">Jogar</button>
       <button class="sbtn" id="sbMute" type="button" aria-pressed="false">Som: sim</button>
       <button class="sbtn" id="sbFull" type="button">Tela cheia</button>
       <button class="sbtn" id="sbExit" type="button">Sair</button>
@@ -733,10 +736,15 @@ const KEY_FORMADOR = 'a629f5a';
 const KEY_NOMES = { paulo: 'paulo', paulofelipe: 'paulo', pierre: 'pierre', luiz: 'luiz', luizotavio: 'luiz', vitor: 'vitor', victor: 'vitor', bob: 'bob', renildo: 'bob' };
 let soloFromFormador = false;
 const remember = v => { try { v ? sessionStorage.setItem('cdd-chave', v) : sessionStorage.removeItem('cdd-chave'); } catch (e) {} };
+function baseRes() {
+  const solo = document.body.classList.contains('solo');
+  const css = solo ? Math.min(innerWidth / W, innerHeight / H) : ($('stage').clientWidth || W) / W;
+  return Math.max(1, Math.min(4, css * (window.devicePixelRatio || 1)));
+}
 function fit() {
   const solo = document.body.classList.contains('solo');
   W = solo ? Math.round(Math.max(560, Math.min(960, H * innerWidth / Math.max(1, innerHeight)))) : 640;
-  setRes(rec ? 2 : dpr);
+  setRes(rec ? 2 : baseRes());
   if (solo) {
     const k = Math.min(innerWidth / W, innerHeight / H), bar = $('soloBar');
     cv.style.width = W * k + 'px'; cv.style.height = H * k + 'px';
@@ -750,6 +758,7 @@ addEventListener('resize', () => { if (!rec) fit(); });
 function enterFormador() {
   document.body.classList.remove('gated', 'solo');
   $('gate').hidden = true; $('ovRec').hidden = true;
+  $('modeAuto').checked = true;
   applyView('formador'); fit(); selectPerson(cur);
 }
 function enterSolo(i, fromFormador) {
@@ -757,6 +766,7 @@ function enterSolo(i, fromFormador) {
   document.body.classList.remove('gated');
   document.body.classList.add('solo');
   $('gate').hidden = true; $('ovRec').hidden = true;
+  $('modePlay').checked = true;
   applyView('formando'); fit(); selectPerson(i); syncSoloBar();
   $('sbExit').textContent = soloFromFormador ? 'Voltar' : 'Sair';
 }
@@ -779,16 +789,11 @@ function tryKey(v, quiet) {
 $('gateForm').addEventListener('submit', e => { e.preventDefault(); unlockAudio(); tryKey($('gateKey').value); });
 $('btnLogout').addEventListener('click', () => { if (rec) return; remember(''); showGate(); });
 function syncSoloBar() {
-  $('sbMode').textContent = isAuto() ? 'Jogar' : 'Assistir';
   $('sbMute').textContent = muted() ? 'Som: não' : 'Som: sim';
   $('sbMute').setAttribute('aria-pressed', String(muted()));
   $('sbFull').hidden = !document.fullscreenEnabled;
   $('sbFull').textContent = document.fullscreenElement ? 'Sair da tela cheia' : 'Tela cheia';
 }
-$('sbMode').addEventListener('click', () => {
-  const r = isAuto() ? $('modePlay') : $('modeAuto');
-  r.checked = true; r.dispatchEvent(new Event('change')); syncSoloBar();
-});
 $('sbMute').addEventListener('click', () => { $('mute').checked = !$('mute').checked; syncSoloBar(); });
 $('sbFull').addEventListener('click', () => {
   const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
@@ -2019,7 +2024,7 @@ function startRecording(kind) {
   if (ac) { recDest = ac.createMediaStreamDestination(); recDest.stream.getAudioTracks().forEach(t => stream.addTrack(t)); }
   let mr;
   try { mr = new MediaRecorder(stream, { mimeType: mime.m, videoBitsPerSecond: 2200000 }); }
-  catch (e) { setRes(dpr); recDest = null; alert('Não foi possível iniciar a gravação neste navegador.'); return; }
+  catch (e) { setRes(baseRes()); recDest = null; alert('Não foi possível iniciar a gravação neste navegador.'); return; }
   const chunks = [];
   mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   mr.onstop = () => finishRecording();
@@ -2039,7 +2044,7 @@ function finishRecording() {
   const r = rec; if (!r) return;
   rec = null; recDest = null;
   r.stream.getTracks().forEach(t => t.stop());
-  setRes(dpr); setRecUI(false);
+  setRes(baseRes()); setRecUI(false);
   if (r.cancel) { selectPerson(cur); return; }
   const p = person();
   recBlob = new Blob(r.chunks, { type: r.mime.m.split(';')[0] });
