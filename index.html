@@ -125,6 +125,10 @@ body.solo #touch .tbtn{pointer-events:auto;opacity:.82}
 body.solo .solobar{display:flex}
 .sbtn{font:800 10px var(--display);letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--line);border-radius:999px;padding:6px 10px;background:rgba(10,12,42,.78);color:var(--fg);cursor:pointer}
 .sbtn:focus-visible{outline:3px solid var(--magenta);outline-offset:2px}
+.libbox{position:absolute;left:50%;bottom:7%;transform:translateX(-50%);z-index:4;display:grid;gap:6px;justify-items:center;width:min(92%,380px);animation:fadeup .6s ease-out both}
+.librow{display:flex;gap:8px;width:100%}
+.librow input{flex:1;min-width:0;text-align:center;font-family:var(--display);letter-spacing:.2em;font-size:16px}
+.libcode{font-size:12px;color:var(--gold);font-weight:800}
 .only-solo{display:none}
 body.solo .only-solo{display:block}
 @media (hover:hover) and (pointer:fine){body.solo #touch{display:none!important}}
@@ -211,6 +215,14 @@ body.solo .only-solo{display:block}
         </div>
         <p class="small" id="recMsg"></p>
       </div>
+    </div>
+
+    <div class="libbox" id="libBox" hidden>
+      <form class="librow" id="libForm" autocomplete="off">
+        <input type="text" id="libCode" placeholder="Código do formador" aria-label="Código do formador" inputmode="numeric" maxlength="8">
+        <button class="btn" type="submit">Liberar</button>
+      </form>
+      <p class="small" id="libMsg" role="status"></p>
     </div>
 
     <div class="solobar" id="soloBar">
@@ -712,6 +724,14 @@ function applyView(mode) {
   $('btnNext').hidden = mode === 'formando';
 }
 
+/* ---------- Liberação: na visão do formando a missão termina em Game Over até o formador passar o código ---------- */
+function libCodeOf(p) {
+  let h = 0x811c9dc5; for (const ch of 'ano02:' + p.id) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return String(1000 + (h >>> 0) % 9000);
+}
+const isLiberado = p => { try { return localStorage.getItem('cdd-lib-' + p.id) === libCodeOf(p); } catch (e) { return false; } };
+const travado = () => !rec && document.body.classList.contains('solo') && !isLiberado(PEOPLE[cur]);
+
 /* ---------- Cartões ---------- */
 let cur = 0;
 const crew = $('crew');
@@ -719,6 +739,7 @@ PEOPLE.forEach((p, i) => {
   const m = document.createElement('div');
   m.className = 'member'; m.dataset.i = i;
   m.innerHTML = `<button class="pick" type="button"><img src="${initialsSvg(p)}" alt="Iniciais de ${p.nome}"><strong>${p.nome}</strong><span>${p.info}</span></button>
+    <span class="libcode only-formador">Código de liberação: ${libCodeOf(p)}</span>
     <label class="file only-formador"><span data-photo="${p.id}">Adicionar foto</span><input type="file" id="foto-${p.id}" accept="image/*"></label>`;
   crew.appendChild(m);
   m.querySelector('.pick').addEventListener('click', () => { if (rec) return; $('ovRec').hidden = true; selectPerson(i); $('stage').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
@@ -946,7 +967,7 @@ function selectPerson(i) {
   state = 'intro';
   $('introName').textContent = p.nome;
   $('introInfo').textContent = p.info;
-  ovIntro.hidden = false; ovFell.hidden = ovWon.hidden = storyEl.hidden = true;
+  ovIntro.hidden = false; ovFell.hidden = ovWon.hidden = storyEl.hidden = true; $('libBox').hidden = true;
   $('touch').hidden = true;
 }
 
@@ -966,7 +987,8 @@ function startAttempt(n) {
     placeAt(reached ? respawnX : 64);
   }
   const fake = rec && rec.kind === 'fake';
-  if (fake) pitFallen = false;
+  if (fake || travado()) pitFallen = false;
+  $('libBox').hidden = true;
   camX = Math.max(0, Math.min(COLS * T - W, P.x - W * 0.38));
   state = 'play'; stateT = 0; banner = 220;
   ovIntro.hidden = ovFell.hidden = ovWon.hidden = true;
@@ -1170,6 +1192,7 @@ function update() {
     P.vy = Math.min(P.vy + G, 10); P.y += P.vy;
     if (stateT > 70) {
       if (rec && rec.kind === 'fake' && attempt >= 2) { state = 'gameover'; stateT = 0; sfx.gameover(); }
+      else if (!rec && attempt >= 2 && lastFallInPit && travado()) { state = 'gameover'; stateT = 0; sfx.gameover(); $('touch').hidden = true; }
       else showFell();
     }
   } else if (state === 'title') {
@@ -1177,7 +1200,8 @@ function update() {
   } else if (state === 'fell') {
     if (rec && stateT > DUR.fell) startAttempt(attempt + 1);
   } else if (state === 'gameover') {
-    if (stateT > DUR.gameover) stopRecording(false);
+    if (rec && stateT > DUR.gameover) stopRecording(false);
+    if (!rec && stateT === 200) { $('libBox').hidden = false; $('libMsg').textContent = ''; $('libCode').value = ''; }
   } else if (state === 'winning' || state === 'won') {
     const target = finishX - P.w / 2;
     if (P.x < target - 1) physics(1, false, false);
@@ -1976,6 +2000,7 @@ function render() {
   if (state !== 'intro' && state !== 'title') drawHUD();
   if (state === 'phaseclear') drawPhaseClear();
   if (rec) drawRecOverlays();
+  else if (state === 'gameover') drawGameOver();
 }
 
 /* ---------- Loop ---------- */
@@ -2082,6 +2107,14 @@ $('btnSaveVideo').addEventListener('click', async () => {
   }
 });
 
+$('libForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const p = person(), v = $('libCode').value.replace(/\D/g, '');
+  if (v === libCodeOf(p)) {
+    try { localStorage.setItem('cdd-lib-' + p.id, v); } catch (er) {}
+    $('libBox').hidden = true; unlockAudio(); startAttempt(attempt + 1);
+  } else $('libMsg').textContent = v ? 'Código incorreto. Confira com o seu formador.' : 'Digite o código que o seu formador passar.';
+});
 $('btnStart').addEventListener('click', () => { unlockAudio(); startAttempt(1); });
 $('btnRetry').addEventListener('click', () => { unlockAudio(); startAttempt(attempt + 1); });
 $('btnAgain').addEventListener('click', () => { unlockAudio(); selectPerson(cur); startAttempt(1); });
