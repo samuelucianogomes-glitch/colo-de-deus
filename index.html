@@ -252,7 +252,7 @@ body.solo .only-solo{display:block}
 
   <h2 class="sec-title only-formador">Vídeo para enviar</h2>
   <div class="video-panel only-formador">
-    <p class="hint">Escolha o formando na tripulação e grave. O jogo roda sozinho e vira um vídeo para baixar e mandar. O vídeo roda na velocidade normal, com tempo para ler cada balão (cerca de 3 minutos; a pegadinha do Game Over tem uns 2 minutos e 15 segundos). A gravação acontece em tempo real: deixe esta aba aberta e visível até o fim. Adicione a foto antes, porque ela aparece no anúncio final.</p>
+    <p class="hint">Escolha o formando na tripulação e grave. O jogo roda sozinho e vira um vídeo para baixar e mandar. O vídeo roda na velocidade normal, com tempo para ler cada balão (cerca de 2 minutos e 20 segundos; a pegadinha do Game Over é um pouco mais curta). A gravação acontece em tempo real: deixe esta aba aberta e visível até o fim. Adicione a foto antes, porque ela aparece no anúncio final.</p>
     <div class="row">
       <button class="btn" id="btnRecReal" type="button">Gravar vídeo da missão: <span id="recWho">Paulo Felipe</span></button>
       <button class="btn ghost" id="btnRecFake" type="button">Gravar pegadinha: Game Over</button>
@@ -1004,7 +1004,7 @@ function zoneAt(x) { let k = 0; zones.forEach((z, i) => { if (i && x >= z.px) k 
 function openStory(item, label) {
   state = 'story'; stateT = 0; skipStory = false;
   storyItem = item; storyLabelTxt = label;
-  storyDur = Math.round(((rec ? 3200 : 2400) + (item.titulo.length + item.sub.length) * (rec ? 55 : 42)) / (1000 / 60));
+  storyDur = Math.round(((rec ? 2000 : 2400) + (item.titulo.length + item.sub.length) * (rec ? 35 : 42)) / (1000 / 60));
   $('storyLabel').textContent = label;
   $('storyTitle').textContent = item.titulo;
   $('storyText').textContent = item.sub;
