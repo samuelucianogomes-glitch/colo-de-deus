@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="Colo de Deus · Geração Atômika: a jornada de cada formando rumo ao Ano 02.">
 <title>Colo de Deus</title>
+<style>html,body{margin:0}</style>
+</head>
+<body>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Nunito:wght@400;600;800&display=swap">
 <style>
 /* Layout: coluna única; palco espacial 16:9, depois a tripulação de formandos e os ajustes do formador recolhidos. Tema único, espaço profundo. */
@@ -101,17 +104,50 @@ body.formando .only-formador{display:none!important}
 .recbadge .dot{width:9px;height:9px;border-radius:50%;background:#ff3b5c;animation:blink 1s steps(2) infinite}
 .recbadge button{font:inherit;font-size:11px;border:0;border-radius:999px;padding:4px 10px;background:#2c2f6e;color:var(--fg);cursor:pointer}
 @keyframes blink{50%{opacity:.2}}
+
+.gate{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:radial-gradient(900px 500px at 75% -10%, #2a1260 0%, transparent 60%),radial-gradient(700px 500px at 10% 110%, #0c2a52 0%, transparent 60%),var(--bg)}
+.gate-card{width:min(100%,400px);display:grid;gap:14px;justify-items:center;text-align:center;background:rgba(17,20,58,.85);border:1px solid var(--line);border-radius:18px;padding:28px 22px;box-shadow:0 0 40px rgba(79,240,255,.12)}
+.gate-card p{margin:0;color:#dfe2ff}
+.gate-card input{text-align:center;font-family:var(--display);font-weight:600;letter-spacing:.12em;text-transform:uppercase;font-size:16px;padding:12px}
+.gate-card .btn{width:100%}
+.gate-msg{min-height:1.5em;color:var(--magenta)!important;font-weight:800;font-size:13px}
+body.gated{overflow:hidden}
+body.gated .wrap{visibility:hidden}
+
+body.solo{overflow:hidden}
+body.solo .wrap{padding:0;max-width:none;display:block}
+body.solo .wrap>:not(.stage):not(#touch){display:none!important}
+body.solo .stage{position:fixed;inset:0;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none;display:grid;place-items:center;background:#050716}
+body.solo #game{width:auto;height:auto}
+body.solo #touch{position:fixed;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));bottom:12px;z-index:6;pointer-events:none}
+body.solo #touch .tbtn{pointer-events:auto;opacity:.82}
+.solobar{display:none;position:absolute;top:56px;right:12px;z-index:5;gap:5px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 24px)}
+body.solo .solobar{display:flex}
+.sbtn{font:800 10px var(--display);letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--line);border-radius:999px;padding:6px 10px;background:rgba(10,12,42,.78);color:var(--fg);cursor:pointer}
+.sbtn:focus-visible{outline:3px solid var(--magenta);outline-offset:2px}
+.rotate-hint{display:none;position:absolute;bottom:14px;left:50%;transform:translateX(-50%);font-size:13px;color:var(--muted);white-space:nowrap}
+@media (orientation: portrait){body.solo .rotate-hint{display:block}}
 </style>
 
-<style>html,body{margin:0}</style>
-</head>
-<body>
+<div class="gate" id="gate">
+  <form class="gate-card" id="gateForm" autocomplete="off">
+    <div class="tag">Geração Atômika</div>
+    <h1>Colo de <span>Deus</span></h1>
+    <p>Digite a sua chave para começar a missão.</p>
+    <input type="text" id="gateKey" placeholder="Sua chave" aria-label="Sua chave" maxlength="40" autocapitalize="characters" autocorrect="off" spellcheck="false">
+    <button class="btn" type="submit">Entrar</button>
+    <p class="gate-msg" id="gateMsg" role="status"></p>
+    <p class="small">Use a chave que o seu formador enviou.</p>
+  </form>
+</div>
+
 <div class="wrap">
   <header>
     <h1>Colo de <span>Deus</span></h1>
     <div class="head-right">
       <div class="tag" id="viewTag">Geração Atômika</div>
       <button class="btn ghost viewbtn" id="btnViewToggle" type="button" hidden>Ver como formando</button>
+      <button class="btn ghost viewbtn" id="btnLogout" type="button">Sair</button>
     </div>
   </header>
 
@@ -135,7 +171,6 @@ body.formando .only-formador{display:none!important}
         <p id="introInfo"></p>
         <p>Atravesse o espaço, colete os átomos e reviva cada passo do caminho. No fim, uma surpresa.</p>
         <button class="btn" id="btnStart">Começar missão</button>
-        <p class="small only-formando">Não é você? Escolha o seu nome em "Quem é você?", logo abaixo.</p>
       </div>
     </div>
 
@@ -173,6 +208,14 @@ body.formando .only-formador{display:none!important}
         <p class="small" id="recMsg"></p>
       </div>
     </div>
+
+    <div class="solobar" id="soloBar">
+      <button class="sbtn" id="sbMode" type="button">Jogar</button>
+      <button class="sbtn" id="sbMute" type="button" aria-pressed="false">Som: sim</button>
+      <button class="sbtn" id="sbFull" type="button">Tela cheia</button>
+      <button class="sbtn" id="sbExit" type="button">Sair</button>
+    </div>
+    <div class="rotate-hint">Gire o celular para ver maior</div>
 
     <div class="recbadge" id="recBadge" hidden><span class="dot"></span><span id="recBadgeTxt">Gravando</span><button type="button" id="btnCancelRec">Cancelar</button></div>
   </div>
@@ -250,11 +293,11 @@ const PEOPLE = [
 const I = (icone, titulo, sub) => ({ icone, titulo, sub });
 const LEVANTA = 'Às vezes temos quedas, mas maior que a queda é Aquele que nos levanta. Não são os erros que nos definem, e sim a decisão que tomamos diante deles.';
 const JORNADA = {
-  paulo: { estilo: 'interior', cidade: 'Araguari', missao: 'brasilia', },
-  pierre: { estilo: 'serra', cidade: 'Lavras', missao: 'bh', },
-  luiz: { estilo: 'ipes', cidade: 'Lavras', missao: 'bh', },
-  vitor: { estilo: 'metropole', cidade: 'Belo Horizonte', missao: 'bh', },
-  bob: { estilo: 'morros', cidade: 'Ribeirão das Neves', missao: 'bh',}
+  paulo: { estilo: 'interior', cidade: 'Araguari', missao: 'brasilia' },
+  pierre: { estilo: 'serra', cidade: 'Lavras', missao: 'bh' },
+  luiz: { estilo: 'ipes', cidade: 'Lavras', missao: 'bh' },
+  vitor: { estilo: 'metropole', cidade: 'Belo Horizonte', missao: 'bh' },
+  bob: { estilo: 'morros', cidade: 'Ribeirão das Neves', missao: 'bh' }
 };
 
 /* Três fases, cada uma com o seu vilão */
@@ -539,7 +582,7 @@ function drawVillain(c, tipo, t, f) {
   c.restore();
 }
 
-const W = 640, H = 352, T = 32, ROWS = 11, MAXC = 220;
+let W = 640; const H = 352, T = 32, ROWS = 11, MAXC = 220;
 const G = 0.42, JUMP = -9.6, SPEED = 2;
 const cv = document.getElementById('game');
 let ctx = cv.getContext('2d');
@@ -655,15 +698,14 @@ function loadConfig() {
 }
 
 /* ---------- Visão do formador e visão do formando ---------- */
-let viewMode = 'formando', canEditArt = false;
+let viewMode = 'formador', canEditArt = !inClaude;
 function applyView(mode) {
   viewMode = mode;
   document.body.classList.toggle('formando', mode === 'formando');
   $('crewTitle').textContent = mode === 'formando' ? 'Quem é você?' : 'Tripulação';
   $('settingsTitle').textContent = mode === 'formando' ? 'Ajustes' : 'Ajustes do formador';
   $('viewTag').textContent = mode === 'formando' ? 'Geração Atômika' : 'Visão do formador';
-  $('btnViewToggle').hidden = !canEditArt;
-  $('btnViewToggle').textContent = mode === 'formando' ? 'Voltar à visão do formador' : 'Ver como formando';
+  $('btnViewToggle').hidden = mode !== 'formador';
   $('btnNext').hidden = mode === 'formando';
 }
 
@@ -683,18 +725,87 @@ PEOPLE.forEach((p, i) => {
   setPhoto(p, saved || initialsSvg(p), false);
 });
 loadConfig();
-applyView('formando');
-if (false) {
-  useCap('user').then(async u => {
-    canEditArt = !!(u && await u.canEdit());
-    applyView(canEditArt ? 'formador' : 'formando');
-  }).catch(() => applyView('formando'));
+
+/* ---------- Chave de acesso: COLODEDEUS abre a visão do formador; o nome do formando abre só a missão dele ---------- */
+const normKey = v => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]/g, '');
+const hashKey = v => { let h = 0x811c9dc5; for (const ch of v) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16); };
+const KEY_FORMADOR = 'a629f5a';
+const KEY_NOMES = { paulo: 'paulo', paulofelipe: 'paulo', pierre: 'pierre', luiz: 'luiz', luizotavio: 'luiz', vitor: 'vitor', victor: 'vitor', bob: 'bob', renildo: 'bob' };
+let soloFromFormador = false;
+const remember = v => { try { v ? sessionStorage.setItem('cdd-chave', v) : sessionStorage.removeItem('cdd-chave'); } catch (e) {} };
+function fit() {
+  const solo = document.body.classList.contains('solo');
+  W = solo ? Math.round(Math.max(560, Math.min(960, H * innerWidth / Math.max(1, innerHeight)))) : 640;
+  setRes(rec ? 2 : dpr);
+  if (solo) {
+    const k = Math.min(innerWidth / W, innerHeight / H), bar = $('soloBar');
+    cv.style.width = W * k + 'px'; cv.style.height = H * k + 'px';
+    const band = (innerHeight - H * k) / 2;
+    bar.style.top = (band > 56 ? band - 48 : Math.max(8, band + 44 * k)) + 'px';
+    bar.style.right = Math.max(10, (innerWidth - W * k) / 2 + 10 * k) + 'px';
+  }
+  else cv.style.width = cv.style.height = '';
 }
+addEventListener('resize', () => { if (!rec) fit(); });
+function enterFormador() {
+  document.body.classList.remove('gated', 'solo');
+  $('gate').hidden = true; $('ovRec').hidden = true;
+  applyView('formador'); fit(); selectPerson(cur);
+}
+function enterSolo(i, fromFormador) {
+  soloFromFormador = !!fromFormador;
+  document.body.classList.remove('gated');
+  document.body.classList.add('solo');
+  $('gate').hidden = true; $('ovRec').hidden = true;
+  applyView('formando'); fit(); selectPerson(i); syncSoloBar();
+  $('sbExit').textContent = soloFromFormador ? 'Voltar' : 'Sair';
+}
+function showGate() {
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  document.body.classList.remove('solo');
+  document.body.classList.add('gated');
+  $('ovRec').hidden = true;
+  $('gate').hidden = false; $('gateKey').value = ''; $('gateMsg').textContent = '';
+  applyView('formando'); fit(); selectPerson(cur);
+  setTimeout(() => $('gateKey').focus(), 50);
+}
+function tryKey(v, quiet) {
+  const k = normKey(v || '');
+  if (k && hashKey(k) === KEY_FORMADOR) { remember(k); enterFormador(); return true; }
+  if (KEY_NOMES[k]) { remember(k); enterSolo(PEOPLE.findIndex(p => p.id === KEY_NOMES[k]), false); return true; }
+  if (!quiet) $('gateMsg').textContent = k ? 'Chave não reconhecida. Confira com o seu formador.' : 'Digite a sua chave.';
+  return false;
+}
+$('gateForm').addEventListener('submit', e => { e.preventDefault(); unlockAudio(); tryKey($('gateKey').value); });
+$('btnLogout').addEventListener('click', () => { if (rec) return; remember(''); showGate(); });
+function syncSoloBar() {
+  $('sbMode').textContent = isAuto() ? 'Jogar' : 'Assistir';
+  $('sbMute').textContent = muted() ? 'Som: não' : 'Som: sim';
+  $('sbMute').setAttribute('aria-pressed', String(muted()));
+  $('sbFull').hidden = !document.fullscreenEnabled;
+  $('sbFull').textContent = document.fullscreenElement ? 'Sair da tela cheia' : 'Tela cheia';
+}
+$('sbMode').addEventListener('click', () => {
+  const r = isAuto() ? $('modePlay') : $('modeAuto');
+  r.checked = true; r.dispatchEvent(new Event('change')); syncSoloBar();
+});
+$('sbMute').addEventListener('click', () => { $('mute').checked = !$('mute').checked; syncSoloBar(); });
+$('sbFull').addEventListener('click', () => {
+  const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  if (p && p.catch) p.catch(() => {});
+});
+document.addEventListener('fullscreenchange', () => { syncSoloBar(); setTimeout(fit, 60); });
+$('sbExit').addEventListener('click', () => {
+  if (soloFromFormador) { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); enterFormador(); }
+  else { remember(''); showGate(); }
+});
+document.body.classList.add('gated');
+applyView('formando');
 $('msg').addEventListener('change', () => {
   config.msg = $('msg').value.trim().slice(0, 40) || 'Bem-vindo ao Ano 02';
   publishFiles({ 'config.json': JSON.stringify(config) }, 'Mensagem do final publicada.');
 });
-$('btnViewToggle').addEventListener('click', () => { if (rec) return; applyView(viewMode === 'formando' ? 'formador' : 'formando'); selectPerson(cur); });
+$('btnViewToggle').addEventListener('click', () => { if (rec) return; enterSolo(cur, true); });
 
 /* ---------- Som ---------- */
 let ac = null, recDest = null;
@@ -765,7 +876,7 @@ function buildLevel(p) {
   const groundCols = (a, b) => { const out = []; for (let c = a; c <= b; c++) if (tiles[9][c] === '#' && tiles[8][c] === '.') out.push(c); return out; };
   const spread = (cols, k) => [...Array(k)].map((_, i) => cols[Math.round(i * (cols.length - 1) / (k - 1))]);
   ground(0, 11); signs.push({ c: 6, text: JORNADA[p.id].cidade.toUpperCase() }); x = 12;
-  zonas.slice(0, -1).forEach((z, i) => { const x0 = i ? x * T : 0; gap(R(1, 2)); zones.push({ ...z, x0, fase: FASE_DA_ZONA[i] }); segment(z.item, i, false); });
+  zonas.slice(0, -1).forEach((z, i) => { const x0 = i ? x * T : 0; gap(R(1, 2)); zones.push({ ...z, x0, px: i ? x * T + 22 : 0, fase: FASE_DA_ZONA[i] }); segment(z.item, i, false); });
   gap(2);
   ground(x, x + 9); respawnX = (x + 2) * T; signs.push({ c: x + 7, text: p.desafio });
   const prePit = x; x += 10;
@@ -773,7 +884,7 @@ function buildLevel(p) {
   x += 2;
   for (let k = 0; k < 3; k++) { tiles[8][x] = 'C'; tiles[8][x + 1] = 'C'; coin(x + 0.5, 6); x += 4; }
   pitB = x * T;
-  { const z = zonas[zonas.length - 1]; zones.push({ ...z, x0: pitB, fase: FASE_DA_ZONA[6] }); segment(z.item, 6, true); }
+  { const z = zonas[zonas.length - 1]; zones.push({ ...z, x0: pitB, px: pitB + 22, fase: FASE_DA_ZONA[6] }); segment(z.item, 6, true); }
   gap(2);
   ground(x, x + 15); portalC = x + 9; x += 16;
   COLS = x;
@@ -801,10 +912,10 @@ function solidAt(tx, ty) {
 const P = { x: 64, y: 0, vx: 0, vy: 0, w: 22, h: 46, onGround: true, face: 1, anim: 0, scale: 1 };
 let state = 'intro', attempt = 1, camX = 0, tick = 0, stateT = 0, banner = 0, coinCount = 0;
 let particles = [], autoTimer = null, pitFallen = false, storyDur = 0, skipStory = false, lastFallInPit = false;
-let enemies = [], rockets = [], regra = [], popups = [], invuln = 0, storyItem = null, storyLabelTxt = '', rec = null, nextZone = 0;
+let enemies = [], rockets = [], regra = [], popups = [], invuln = 0, storyItem = null, storyLabelTxt = '', rec = null, nextZone = 0, warpX = 0;
 /* Durações em atualizações (60 por segundo). No vídeo resumido (~30 s) tudo é mais curto e a caminhada é acelerada. */
 const DUR = { clear: 210, clearRec: 26, storyRec: 66, title: 100, fell: 80, gameover: 330, won: 270 };
-const ups = () => !rec ? 1 : state === 'play' ? 6 : (state === 'falling' || state === 'winning') ? 2 : 1;
+const ups = () => !rec ? 1 : state === 'play' ? 6 : (state === 'warpin' || state === 'warpout') ? 4 : (state === 'falling' || state === 'winning') ? 2 : 1;
 const keys = { left: false, right: false, jump: false };
 const isAuto = () => !!rec || $('modeAuto').checked;
 const person = () => PEOPLE[cur];
@@ -861,7 +972,7 @@ function startAttempt(n) {
   }
 }
 
-function zoneAt(x) { let k = 0; zones.forEach((z, i) => { if (x >= z.x0) k = i; }); return k; }
+function zoneAt(x) { let k = 0; zones.forEach((z, i) => { if (i && x >= z.px) k = i; }); return k; }
 
 function openStory(item, label) {
   state = 'story'; stateT = 0; skipStory = false;
@@ -1023,8 +1134,7 @@ function update() {
       popups.push({ x: g.x, y: g.y - 26, text: g.label, col: GOLD, life: 120 });
     }
     const zk = zoneAt(cx);
-    if (zk > curZone) { state = 'phaseclear'; stateT = 0; skipStory = false; nextZone = zk; sfx.clear(); }
-    else if (zk !== curZone) curZone = zk;
+    if (zk > curZone) { state = 'warpin'; stateT = 0; nextZone = zk; warpX = zones[zk].px; sfx.warp(); }
     if (state === 'play') for (const m of markers) if (!m.seen && P.onGround && cx >= m.x) { m.seen = true; openStory(m.item, m.n + ' de ' + m.total + (m.item.label ? ' · ' + m.item.label : '')); break; }
     if (state === 'play' && P.y > H) {
       lastFallInPit = cx > pitA && cx < pitB;
@@ -1034,12 +1144,23 @@ function update() {
     if (state === 'play' && cx >= finishX) { state = 'winning'; stateT = 0; sfx.warp(); sfx.win(); }
   } else if (state === 'story') {
     if (stateT > storyDur || skipStory) closeStory();
+  } else if (state === 'warpin') {
+    // entra no túnel: caminha até o portal e encolhe girando
+    const target = warpX - P.w / 2;
+    if (P.x < target - 1 && stateT < 90) physics(1, false, false);
+    else { physics(0, false, false); P.scale = Math.max(0, P.scale - 0.035); }
+    if (P.scale <= 0) { state = 'phaseclear'; stateT = 0; skipStory = false; sfx.clear(); }
   } else if (state === 'phaseclear') {
     if (stateT > (rec ? DUR.clearRec : DUR.clear) || skipStory) {
       const nova = zones[nextZone].fase !== zones[curZone].fase;
-      curZone = nextZone; state = 'play'; stateT = 0; skipStory = false;
+      curZone = nextZone; state = 'warpout'; stateT = 0; skipStory = false;
+      P.x = warpX - P.w / 2; P.y = 9 * T - P.h; P.vx = P.vy = 0; P.onGround = true; P.face = 1; P.scale = 0;
       zoneBanner = zoneBannerMax = nova ? 240 : 170;
     }
+  } else if (state === 'warpout') {
+    // sai do túnel do outro lado
+    P.scale = Math.min(1, P.scale + 0.06);
+    if (P.scale >= 1 && stateT > 18) { state = 'play'; stateT = 0; }
   } else if (state === 'falling') {
     P.vy = Math.min(P.vy + G, 10); P.y += P.vy;
     if (stateT > 70) {
@@ -1428,6 +1549,33 @@ function drawPortal() {
   }
 }
 
+function drawZonePortals() {
+  zones.forEach((z, i) => {
+    if (!i) return;
+    const x = z.px - camX, y = 9 * T - 42;
+    if (x < -60 || x > W + 60) return;
+    const col = FASES[z.fase].cor, done = i <= curZone && state !== 'warpout';
+    const active = (state === 'warpin' || state === 'warpout') && i === nextZone;
+    const g = ctx.createRadialGradient(x, y, 2, x, y, 40);
+    g.addColorStop(0, active ? 'rgba(255,255,255,.95)' : done ? 'rgba(120,120,170,.25)' : 'rgba(255,90,209,.5)');
+    g.addColorStop(1, 'rgba(40,10,80,.15)');
+    ctx.globalAlpha = done ? 0.45 : 1;
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, 20, 40, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = col; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(x, y, 22, 42, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = '#4ff0ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y, 22, 42, 0, 0, Math.PI * 2); ctx.stroke();
+    const sp = active ? 0.16 : 0.05;
+    for (let k = 0; k < 10; k++) {
+      const a = tick * sp + k * Math.PI * 2 / 10;
+      ctx.fillStyle = k % 2 ? '#ffd56e' : col;
+      ctx.fillRect(x + Math.cos(a) * 29 - 1.5, y + Math.sin(a) * 50 - 1.5, 3, 3);
+    }
+    ctx.font = '800 9px Orbitron, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = done ? '#9ea3d8' : '#ffffff';
+    ctx.fillText('FASE ' + (i + 1), x, y - 58);
+    ctx.globalAlpha = 1;
+  });
+}
+
 function drawAtom(c) {
   const x = c.x - camX, y = c.y + Math.sin(tick * 0.06 + c.x) * 3;
   if (x < -20 || x > W + 20) return;
@@ -1512,10 +1660,10 @@ function drawPlayer() {
   const cx = P.x + P.w / 2 - camX, by = P.y + P.h;
   const air = !P.onGround, f = P.face;
   const ph = (!air && P.vx) ? Math.sin(P.anim * 0.28) : 0;
-  const arms = state === 'falling' || state === 'winning' || state === 'won';
+  const arms = state === 'falling' || state === 'winning' || state === 'won' || state === 'warpin' || state === 'warpout';
   ctx.save(); ctx.translate(cx, by); ctx.scale(P.scale, P.scale);
   if (invuln > 0 && Math.floor(invuln / 5) % 2) ctx.globalAlpha = 0.4;
-  if (state === 'winning') ctx.rotate((1 - P.scale) * 6);
+  if (state === 'winning' || state === 'warpin' || state === 'warpout') ctx.rotate((1 - P.scale) * 6);
   // mochila
   ctx.fillStyle = '#9aa0c8'; ctx.beginPath(); ctx.roundRect(-f * 10 - 5, -24, 10, 15, 3); ctx.fill();
   // pernas
@@ -1681,9 +1829,38 @@ function silhouetteOf(zi) {
   try { drawLandmark(zones[zi], 320, 312); } finally { ctx = save; }
   return (silCache[zi] = c);
 }
+function drawTunnel(t, col, alpha) {
+  const cx = W / 2, cy = H / 2 + 8;
+  ctx.globalAlpha = alpha;
+  const bg = ctx.createRadialGradient(cx, cy, 4, cx, cy, W * 0.7);
+  bg.addColorStop(0, '#ffffff'); bg.addColorStop(0.06, col); bg.addColorStop(0.3, '#120a3a'); bg.addColorStop(1, '#04030f');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  // anéis vindo em direção à tela
+  for (let i = 0; i < 16; i++) {
+    const z = ((i / 16) + t * 0.011) % 1, r = 6 + z * z * z * 560;
+    ctx.globalAlpha = alpha * Math.min(1, z * 3) * 0.85;
+    ctx.strokeStyle = i % 3 === 0 ? '#4ff0ff' : i % 3 === 1 ? col : '#b59cff';
+    ctx.lineWidth = 0.6 + z * 7;
+    ctx.beginPath(); ctx.ellipse(cx, cy, r * 1.3, r * 0.82, 0, 0, Math.PI * 2); ctx.stroke();
+  }
+  // estrelas esticadas
+  ctx.lineCap = 'round';
+  for (let k = 0; k < 70; k++) {
+    const ang = rnd(k + 7) * Math.PI * 2, d = (rnd(k + 31) + t * (0.012 + rnd(k + 3) * 0.014)) % 1;
+    const r0 = 10 + d * d * 420, r1 = r0 + 4 + d * d * 70;
+    ctx.globalAlpha = alpha * Math.min(1, d * 2.5);
+    ctx.strokeStyle = k % 5 ? '#ffffff' : '#ffd56e'; ctx.lineWidth = 0.8 + d * 2;
+    ctx.beginPath(); ctx.moveTo(cx + Math.cos(ang) * r0 * 1.3, cy + Math.sin(ang) * r0 * 0.82);
+    ctx.lineTo(cx + Math.cos(ang) * r1 * 1.3, cy + Math.sin(ang) * r1 * 0.82); ctx.stroke();
+  }
+  ctx.lineCap = 'butt';
+  ctx.globalAlpha = 1;
+}
 function drawPhaseClear() {
   const t = stateT, a = Math.min(1, t / 8);
-  ctx.globalAlpha = a; veil(0.72);
+  drawTunnel(t * (rec ? 3 : 1), FASES[zones[nextZone].fase].cor, a);
+  if (t < 12) { ctx.fillStyle = `rgba(255,255,255,${0.85 * (1 - t / 12)})`; ctx.fillRect(0, 0, W, H); }
+  ctx.globalAlpha = a; veil(0.25);
   ctx.shadowColor = GOLD; ctx.shadowBlur = 20;
   centerText('FASE ' + (curZone + 1) + ' CONCLUÍDA', 70, '800 30px Orbitron, sans-serif', GOLD);
   ctx.shadowBlur = 0;
@@ -1769,6 +1946,7 @@ function render() {
   drawRespawn();
   markers.forEach(drawMarker);
   drawPortal();
+  drawZonePortals();
   const c0 = Math.max(0, Math.floor(camX / T)), c1 = Math.min(COLS - 1, Math.ceil((camX + W) / T));
   for (let ty = 0; ty < ROWS; ty++) for (let tx = c0; tx <= c1; tx++) {
     const ch = tiles[ty][tx];
@@ -1789,6 +1967,7 @@ function render() {
     ctx.fillStyle = `rgba(255,255,255,${Math.max(0, 1 - Math.abs(stateT - 72) / 40)})`;
     ctx.fillRect(0, 0, W, H);
   }
+  if (state === 'warpout' && stateT < 14) { ctx.fillStyle = `rgba(255,255,255,${0.7 * (1 - stateT / 14)})`; ctx.fillRect(0, 0, W, H); }
   if (state !== 'intro' && state !== 'title') drawHUD();
   if (state === 'phaseclear') drawPhaseClear();
   if (rec) drawRecOverlays();
@@ -1805,6 +1984,10 @@ function frame(now) {
 }
 selectPerson(0);
 requestAnimationFrame(frame);
+setTimeout(() => {
+  let saved = ''; try { saved = sessionStorage.getItem('cdd-chave') || ''; } catch (e) {}
+  if (!saved || !tryKey(saved, true)) showGate();
+}, 0);
 
 /* ---------- Controles ---------- */
 function unlockAudio() {
@@ -1899,7 +2082,7 @@ $('btnRetry').addEventListener('click', () => { unlockAudio(); startAttempt(atte
 $('btnAgain').addEventListener('click', () => { unlockAudio(); selectPerson(cur); startAttempt(1); });
 $('btnNext').addEventListener('click', () => { selectPerson((cur + 1) % PEOPLE.length); });
 $('stage').addEventListener('click', e => { if (!rec && (state === 'story' || state === 'phaseclear') && !e.target.closest('button')) skipStory = true; });
-document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', () => { $('touch').hidden = isAuto() || !(state === 'play' || state === 'story'); }));
+document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', () => { $('touch').hidden = isAuto() || !(state === 'play' || state === 'story' || state === 'warpout'); }));
 
 const keyMap = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'jump', ArrowUp: 'jump', KeyW: 'jump' };
 addEventListener('keydown', e => {
