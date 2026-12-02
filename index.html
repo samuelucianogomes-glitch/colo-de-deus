@@ -359,6 +359,7 @@ const OBSTACULO = [null, 'cristal', 'meteoro', 'cristal', 'meteoro', 'cristal'];
 const MORTE = {
   fogo: ['Queimou nas labaredas!', 'Espere o fogo baixar: o chão avisa antes com faíscas.'],
   cristal: ['Ai, os cristais!', 'Pule por cima dos cristais e siga o caminho.'],
+  agua: ['Caiu na água!', 'Espere o barco ou a plataforma chegar perto e pule no tempo certo.'],
   meteoro: ['Atingido por um meteoro!', 'Olhe o aviso vermelho no chão e espere a hora certa.']
 };
 const capital = t => t.charAt(0) + t.slice(1).toLowerCase();
@@ -787,7 +788,7 @@ function drawVillain(c, tipo, t, f) {
   c.restore();
 }
 
-let W = 640; const H = 352, T = 32, ROWS = 11, MAXC = 420;
+let W = 640; const H = 352, T = 32, ROWS = 11, MAXC = 560;
 const G = 0.42, JUMP = -9.6, SPEED = 2;
 const cv = document.getElementById('game');
 let ctx = cv.getContext('2d');
@@ -1054,6 +1055,11 @@ const sfx = {
   clear: () => [659, 784, 988, 1319].forEach((f, i) => tone(f, 0.22, 'triangle', 0.05, 0, i * 0.09)),
   stomp: () => { tone(300, 0.12, 'square', 0.05, 120); tone(660, 0.18, 'triangle', 0.05, 0, 0.08); },
   hit: () => tone(180, 0.25, 'sawtooth', 0.04, 90),
+  // musiquinha de derrota (melodia própria, descendo em "uá-uá")
+  die: () => {
+    [660, 622, 587, 554, 523, 494, 466, 440, 415].forEach((fq, i) => tone(fq, 0.11, 'triangle', 0.05, fq * 0.93, i * 0.085));
+    tone(220, 0.12, 'square', 0.035, 0, 0.82); tone(165, 0.26, 'square', 0.035, 0, 0.96);
+  },
   rocket: () => tone(110, 0.9, 'sawtooth', 0.025, 520),
   bell: () => { tone(988, 0.5, 'sine', 0.05); tone(1480, 0.6, 'sine', 0.03, 0, 0.06); },
   gameover: () => [392, 330, 262, 196].forEach((f, i) => tone(f, 0.45, 'square', 0.05, 0, i * 0.35))
@@ -1065,7 +1071,8 @@ let tiles, COLS, markers, coinsDef, signs, respawnX, pitA, pitB, portalC, finish
 let enemiesDef = [], rocketsDef = [], regraDef = [], meteorsDef = [], trapA = 0, trapB = 0;
 let saintsDef = [], saintBan = null, colBioma = [];
 let mplatsDef = [], mplats = [], mpits = [], dgaps = [], cps = [], jumpEdge = false, convo = null, hintsShown = {}, lastDeathX = 0;
-const DESAFIO = [null, 'plataformas', 'escada', 'caverna', 'duplo', 'carrinho'];
+const DESAFIO = ['montanharussa', ['plataformas', 'barco'], 'paraquedas', 'caverna', 'duplo', 'carrinho'];
+let coastersDef = [], coasters = [], chutesDef = [], chutes = [];
 let cartsDef = [], carts = [];
 let ventsDef = [], windZones = [];
 const EW = 26, EH = 28;
@@ -1076,7 +1083,7 @@ function buildLevel(p) {
   const R = (a, b) => a + Math.floor(rng() * (b - a + 1));
   tiles = [...Array(ROWS)].map(() => Array(MAXC).fill('.'));
   markers = []; coinsDef = []; signs = []; enemiesDef = []; rocketsDef = []; regraDef = []; meteorsDef = []; saintsDef = [];
-  mplatsDef = []; mpits = []; dgaps = []; cps = []; cartsDef = []; ventsDef = []; windZones = [];
+  mplatsDef = []; mpits = []; dgaps = []; cps = []; cartsDef = []; ventsDef = []; windZones = []; coastersDef = []; chutesDef = [];
   const ground = (a, b) => { for (let c = a; c <= b; c++) { tiles[9][c] = '#'; tiles[10][c] = '#'; } };
   const col = (c, h) => { for (let i = 0; i < h; i++) tiles[8 - i][c] = 'B'; };
   const coin = (c, r) => coinsDef.push({ x: c * T + 16, y: r * T + 16 });
@@ -1114,9 +1121,30 @@ function buildLevel(p) {
     if (!last && BIOMAS[zi] === 'assis') windZones.push({ a: x * T, b: (x + L) * T });
     x += L;
     // desafio no fim do trecho: plataformas que andam, escada, caverna (abaixar) ou salto duplo
-    const ds = last ? null : DESAFIO[zi];
-    if (ds) cps.push((x - 2) * T);
-    if (ds === 'plataformas') {
+    for (const ds of last ? [] : [].concat(DESAFIO[zi] || [])) {
+    cps.push((x - 2) * T);
+    if (ds === 'montanharussa') {
+      // montanha-russa longa sobre o espaço
+      const a = x, N = 60, X0 = (a + 4) * T, X1 = X0 + N * T;
+      ground(a, a + 3);
+      coastersDef.push({ cx0: (a + 2) * T + 16, X0, X1, endX: X1 + 2 * T + 16 });
+      for (let k = 2; k < N; k += 4) { const xx = X0 + k * T; coinsDef.push({ x: xx, y: coasterY({ X0, X1 }, xx) - 44 }); }
+      ground(a + 4 + N, a + 4 + N + 4); x = a + 4 + N + 5;
+    } else if (ds === 'barco') {
+      // barco que atravessa o mar quando o formando sobe nele
+      ground(x, x + 2);
+      const E = (x + 3) * T, F = (x + 15) * T;
+      mplatsDef.push({ boat: true, x0: E, x1: F - 96, y: 9 * T, w: 96 });
+      for (let k = 0; k < 4; k++) coin(x + 5 + k * 3, 6);
+      ground(x + 15, x + 17); x += 18;
+    } else if (ds === 'paraquedas') {
+      // escada até o alto do paredão, paraquedas lá em cima e um abismo que só se atravessa planando
+      ground(x, x + 7);
+      for (let r = 4; r <= 8; r++) { tiles[r][x + 4] = 'H'; for (let c = x + 5; c <= x + 7; c++) tiles[r][c] = 'W'; }
+      chutesDef.push({ x: (x + 6) * T + 16, y: 3 * T + 4 });
+      for (let k = 0; k < 4; k++) coin(x + 9 + k * 2, 4 + k);
+      ground(x + 17, x + 19); x += 20;
+    } else if (ds === 'plataformas') {
       const a = x, E = a * T;
       mpits.push({ a: E, b: E + 8 * T });
       mplatsDef.push({ x0: E + 10, x1: E + 100, y: 9 * T, w: 64, sp: 0.024, ph: zi * 1.7 });
@@ -1149,6 +1177,7 @@ function buildLevel(p) {
       ground(x, x + 2); const a = x + 3; dgaps.push(a * T);
       coin(a + 0.5, 6); coin(a + 1.5, 4); coin(a + 2.5, 6);
       ground(a + 4, a + 6); x = a + 7;
+    }
     }
   };
   const groundCols = (a, b) => { const out = []; for (let c = a; c <= b; c++) if (tiles[9][c] === '#' && tiles[8][c] === '.') out.push(c); return out; };
@@ -1208,10 +1237,12 @@ const keys = { left: false, right: false, jump: false, up: false, down: false };
 const isAuto = () => !!rec || $('modeAuto').checked;
 const person = () => PEOPLE[cur];
 
-function placeAt(x) { P.h = 46; P.crouch = P.climb = P.dbl = false; P.plat = null; P.cart = null; P.x = x; P.y = 9 * T - P.h; P.vx = 0; P.vy = 0; P.onGround = true; P.face = 1; P.scale = 1; }
+function placeAt(x) { P.h = 46; P.crouch = P.climb = P.dbl = false; P.plat = null; P.cart = null; P.coaster = null; P.chute = false; P.x = x; P.y = 9 * T - P.h; P.vx = 0; P.vy = 0; P.onGround = true; P.face = 1; P.scale = 1; }
 const resetEnemies = () => { enemies = enemiesDef.map(e => ({ ...e, alive: true, cd: 60, hy: 0, hv: 0, charge: 0, vx: 0, pull: false, hp: e.tipo === 'diabo' || e.tipo === 'ira' ? 2 : 1, hurt: 0, shotN: 0 })); invuln = 0;
   mplats = mplatsDef.map(m => ({ ...m, x: m.x0, dx: 0 })); shots = []; trap = null; medoFlash = 0; slowed = false; confused = 0;
-  carts = cartsDef.map(c => ({ x: c.x0, endX: c.endX, v: 0, done: false })); };
+  carts = cartsDef.map(c => ({ x: c.x0, endX: c.endX, v: 0, done: false }));
+  coasters = coastersDef.map(c => ({ ...c, x: c.cx0, v: 0, done: false }));
+  chutes = chutesDef.map(c => ({ ...c, got: false })); };
 const trapArmed = () => pitFallen && ((rec && rec.kind === 'fake') || travado());
 const mPhase = m => (tick + m.ph) % 200;
 const meteorY = ph => { const k = (ph - 160) / 20; return -30 + (9 * T + 20) * k * k; };
@@ -1304,7 +1335,7 @@ function autoWait() {
   return false;
 }
 
-const mpPos = (m, ahead) => m.x0 + (m.x1 - m.x0) * (0.5 - 0.5 * Math.cos((tick + ahead) * m.sp + m.ph));
+const mpPos = (m, ahead) => m.boat ? m.x : m.x0 + (m.x1 - m.x0) * (0.5 - 0.5 * Math.cos((tick + ahead) * m.sp + m.ph));
 const flightT = dy => (9.6 + Math.sqrt(Math.max(0, 92.16 + 0.84 * dy))) / 0.42;
 function landsOnPlat(cx, feet) {
   for (const m of mplats) {
@@ -1321,6 +1352,7 @@ function landsOnGround(cx, feet) {
 function autoControl() {
   const o = { dir: autoWait() ? 0 : 1, jump: false, up: false, down: false, edge: false };
   if (P.cart) { o.dir = 1; o.jump = P.onGround && autopilot(); return o; }
+  if (P.coaster) return o;
   // comida da Gula caindo à frente: espera ela cair
   for (const sh of shots) if (sh.kind === 'comida') {
     const disc = sh.vy * sh.vy + 2 * sh.g * (9 * T - 6 - sh.y), tl = (-sh.vy + Math.sqrt(Math.max(0, disc))) / sh.g, lx = sh.x + sh.vx * tl;
@@ -1393,7 +1425,7 @@ function triggerTrap() {
 function die(kind) {
   if (state !== 'play') return;
   lastDeath = kind; lastFallInPit = lastFallInTrap = false; lastDeathX = P.x;
-  state = 'falling'; stateT = 0; P.vy = -7; P.onGround = false; sfx.hit();
+  state = 'falling'; stateT = 0; P.vy = -7; P.onGround = false; sfx.die();
   for (let i = 0; i < 20; i++) particles.push({ x: P.x + P.w / 2 - camX, y: P.y + P.h / 2, vx: (Math.random() - .5) * 4, vy: -Math.random() * 3, life: 40, col: i % 2 ? '#ff5ad1' : '#ffffff', s: 2 + Math.random() * 2, g: 0.1 });
 }
 
@@ -1425,7 +1457,7 @@ function nearLadder() {
 const topRung = (tx, ty) => ty >= 0 && ty < ROWS && tiles[ty][tx] === 'H' && (ty === 0 || tiles[ty - 1][tx] !== 'H');
 function canDouble() {
   const cx = P.x + P.w / 2;
-  if (P.dbl || P.climb || trap) return false;
+  if (P.dbl || P.climb || trap || P.chute) return false;
   if (!pitFallen && cx > pitA - T && cx < pitB + T) return false;   // a ponte da pegadinha sempre derruba
   if (trapArmed() && cx > trapA - 3 * T && cx < trapB + T) return false;
   return true;
@@ -1440,9 +1472,26 @@ function hSolid() {
     for (let ty = top; ty <= bot; ty++) if (solidAt(tx, ty)) { P.x = (tx + 1) * T; break; }
   }
 }
+function coasterY(c, x) {
+  if (x <= c.X0 || x >= c.X1) return 9 * T;
+  const u = (x - c.X0) / (c.X1 - c.X0);
+  return 9 * T - 135 * Math.sin(Math.PI * u * 4) ** 2 * (1 - 0.3 * u);
+}
+function updateCoaster() {
+  const c = P.coaster, y0 = coasterY(c, c.x), y1 = coasterY(c, c.x + 4), slope = (y1 - y0) / 4;
+  c.v = Math.max(1.8, Math.min(7.5, c.v + slope * 0.24 - 0.003));
+  c.x += c.v;
+  if (c.x >= c.endX) {
+    c.x = c.endX; c.done = true; P.coaster = null;
+    P.x = c.x + 26 - P.w / 2; P.y = 9 * T - P.h; P.vx = 0; P.vy = -5; P.onGround = false; sfx.stomp();
+    return;
+  }
+  P.x = c.x - P.w / 2; P.y = coasterY(c, c.x) - 12 - P.h; P.vx = c.v; P.vy = 0; P.onGround = true; P.face = 1; P.anim++;
+  if (tick % 10 === 0) sfx.crack();
+}
 function groundGrip() {
   const cx = P.x + P.w / 2, tx = Math.floor(cx / T), ty = Math.floor((P.y + P.h + 1) / T);
-  if (ty < ROWS && tiles[ty] && tiles[ty][tx] === 'I') return 0.045;
+  if (ty < ROWS && tiles[ty] && tiles[ty][tx] === 'I') return 0.07;
   if (colBioma[tx] === 'misericordia') return 0.18;
   return 1;
 }
@@ -1494,6 +1543,7 @@ function physics(dir, wantJump, controlled, up = false, down = false, edge = fal
   }
   if (controlled && !isAuto() && !keys.jump && !keys.up && P.vy < -3.5) P.vy = -3.5;
   P.vy = Math.min(P.vy + G, 10);
+  if (P.chute && !P.onGround && P.vy > 1.0) { P.vy = 1.0; P.chuteUsed = true; }
 
   P.x += P.vx; hSolid();
   const prevFeet = P.y + P.h;
@@ -1771,7 +1821,10 @@ function update() {
   if (rec && state === 'play' && rec.hold > 0) rec.hold--;
   for (const k in crumble) { const c = crumble[k]; c.vy += 0.25; c.dy += c.vy; }
   if (trap) { trap.vy += 0.25; trap.dy += trap.vy; }
-  for (const m of mplats) { const nx = mpPos(m, 0); m.dx = nx - m.x; m.x = nx; }
+  for (const m of mplats) {
+    if (m.boat) { if (P.plat === m) m.go = true; const nx = m.go ? Math.min(m.x1, m.x + 1.5) : m.x; m.dx = nx - m.x; m.x = nx; continue; }
+    const nx = mpPos(m, 0); m.dx = nx - m.x; m.x = nx;
+  }
   if (medoFlash > 0) medoFlash--;
 
   if (state === 'play') {
@@ -1783,7 +1836,18 @@ function update() {
       if (confused > 0) { confused--; dir = -dir; }
       jump = keys.jump || (keys.up && !nearLadder()); edge = jumpEdge; jumpEdge = false;
     }
-    physics(dir, jump, true, up, down, edge);
+    if (P.coaster) updateCoaster(); else physics(dir, jump, true, up, down, edge);
+    // montanha-russa: embarca no carrinho parado
+    if (!P.coaster) for (const c of coasters) if (!c.done && P.onGround && Math.abs(P.x + P.w / 2 - c.x) < 14) {
+      P.coaster = c; c.v = 2.2; setCrouch(false); sfx.warp();
+      popups.push({ x: c.x, y: P.y - 20, text: 'SEGURA!', col: MG, life: 80 });
+    }
+    // paraquedas: pega lá no alto
+    for (const ch of chutes) if (!ch.got && Math.abs(P.x + P.w / 2 - ch.x) < 20 && Math.abs(P.y + P.h / 2 - ch.y) < 44) {
+      ch.got = true; P.chute = true; sfx.bell();
+      popups.push({ x: ch.x, y: ch.y - 20, text: 'PARAQUEDAS!', col: '#f6a33b', life: 90 });
+    }
+    if (P.chute && P.onGround && P.chuteUsed) { P.chute = false; P.chuteUsed = false; }
     // carrinho: embarca, acelera e desembarca no fim do trilho
     const pcx = P.x + P.w / 2;
     if (!P.cart) for (const c of carts) if (!c.done && P.onGround && Math.abs(pcx - c.x) < 12) {
@@ -1805,6 +1869,9 @@ function update() {
       if (mpits.some(p => p.a - P.x > 0 && p.a - P.x < 150)) hint('M', 'PULE NAS PLATAFORMAS');
       if (dgaps.some(g => g - P.x > 0 && g - P.x < 150)) hint('D', 'PULE 2× NO AR: SALTO DUPLO');
       if (carts.some(k => !k.done && k.x - P.x > 0 && k.x - P.x < 170)) hint('C', 'SUBA NO CARRINHO E PULE OS BURACOS');
+      if (coasters.some(k => !k.done && k.x - P.x > 0 && k.x - P.x < 170)) hint('Q', 'SUBA NA MONTANHA-RUSSA!');
+      if (chutes.some(k => !k.got && Math.abs(k.x - P.x) < 120)) hint('P', 'PEGUE O PARAQUEDAS E PLANE');
+      if (mplats.some(m => m.boat && !m.go && m.x - P.x > 0 && m.x - P.x < 170)) hint('B', 'SUBA NO BARCO PARA ATRAVESSAR');
       if (near('I')) hint('I', 'CHÃO DE GELO: ESCORREGA!');
       if (ventsDef.some(v => v.x - P.x > 0 && v.x - P.x < 170)) hint('F', 'CUIDADO: LABAREDAS!');
       if (windAt(P.x + P.w / 2) > 0) hint('V', 'VENTO CONTRA!');
@@ -1860,7 +1927,7 @@ function update() {
         }
       } else if (e.tipo === 'soberba') {
         // pula alto e, ao cair, solta ondas de choque pelo chão
-        if (!e.hy && !e.hv && !e.cd && near < 260) { e.hv = -7; e.cd = 120; e.jumping = true; }
+        if (!e.hy && !e.hv && !e.cd && near < 240) { e.hv = -7; e.cd = 150; e.jumping = true; }
       } else if (e.tipo === 'avareza') {
         // corre atrás e rouba os átomos coletados
         if (near < 200) v = (dx > 0 ? 1 : -1) * 1.0;
@@ -1905,7 +1972,7 @@ function update() {
           e.hy = 0; e.hv = 0;
           if (e.jumping) {
             e.jumping = false; sfx.stomp();
-            for (const d of [-1, 1]) shots.push({ x: ecx + d * 14, y: 9 * T - 10, vx: d * 2.6, life: 80, kind: 'onda', from: 'soberba' });
+            for (const d of [-1, 1]) shots.push({ x: ecx + d * 14, y: 9 * T - 10, vx: d * 2.0, life: 55, kind: 'onda', from: 'soberba' });
           }
         }
       }
@@ -2010,8 +2077,9 @@ function update() {
     P.scale = Math.min(1, P.scale + 0.06);
     if (P.scale >= 1 && stateT > 18) { state = 'play'; stateT = 0; if (rec) rec.hold = 55; }
   } else if (state === 'falling') {
-    P.vy = Math.min(P.vy + G, 10); P.y += P.vy;
-    if (stateT > 70) {
+    // derrubado vira fantasminha e sobe; quem cai no buraco continua caindo
+    if (lastDeath) P.y -= 1.3; else { P.vy = Math.min(P.vy + G, 10); P.y += P.vy; }
+    if (stateT > (lastDeath ? 105 : 70)) {
       if (rec && rec.kind === 'fake' && lastFallInTrap) { state = 'gameover'; stateT = 0; sfx.gameover(); }
       else if (!rec && lastFallInTrap && travado()) { state = 'gameover'; stateT = 0; sfx.gameover(); $('touch').hidden = true; }
       else showFell();
@@ -3046,9 +3114,65 @@ function drawCart(cx, feet, v) {
   ctx.fillStyle = '#f6a33b'; ctx.fillRect(tx, ty + 5, w1 + w2, 1.2);
 }
 
+function drawCoasterCar(c) {
+  const y0 = coasterY(c, c.x - 6), y1 = coasterY(c, c.x + 6), ang = Math.atan2(y1 - y0, 12);
+  ctx.save(); ctx.translate(c.x - camX, coasterY(c, c.x)); ctx.rotate(ang); drawCart(0, 0, c.v); ctx.restore();
+}
+function drawCoaster(c) {
+  const a = Math.max(c.X0 - 40, camX - 60), b = Math.min(c.X1 + 40, camX + W + 60);
+  if (a < b) {
+    ctx.strokeStyle = '#3a2f6e'; ctx.lineWidth = 4;
+    ctx.beginPath(); for (let x = Math.ceil(a / 48) * 48; x <= b; x += 48) { const y = coasterY(c, x); ctx.moveTo(x - camX, y + 6); ctx.lineTo(x - camX, H); } ctx.stroke();
+    ctx.strokeStyle = '#ff5ad1'; ctx.lineWidth = 3; ctx.beginPath();
+    for (let x = a; x <= b; x += 6) { const y = coasterY(c, x); x === a ? ctx.moveTo(x - camX, y) : ctx.lineTo(x - camX, y); } ctx.stroke();
+    ctx.strokeStyle = '#4ff0ff'; ctx.lineWidth = 2; ctx.beginPath();
+    for (let x = a; x <= b; x += 6) { const y = coasterY(c, x) + 6; x === a ? ctx.moveTo(x - camX, y) : ctx.lineTo(x - camX, y); } ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 2; ctx.beginPath();
+    for (let x = Math.ceil(a / 16) * 16; x <= b; x += 16) { const y = coasterY(c, x); ctx.moveTo(x - camX, y); ctx.lineTo(x - camX, y + 6); } ctx.stroke();
+  }
+  if (P.coaster !== c) { const x = c.x - camX; if (x > -80 && x < W + 80) drawCart(x, 9 * T, 0); }
+}
+function drawChuteItem(ch) {
+  if (ch.got) return;
+  const x = ch.x - camX, y = ch.y + Math.sin(tick * 0.06) * 3;
+  if (x < -40 || x > W + 40) return;
+  const gl = ctx.createRadialGradient(x, y, 3, x, y, 26); gl.addColorStop(0, 'rgba(246,163,59,.5)'); gl.addColorStop(1, 'rgba(246,163,59,0)');
+  ctx.fillStyle = gl; ctx.fillRect(x - 26, y - 26, 52, 52);
+  ctx.fillStyle = '#f6a33b'; ctx.beginPath(); ctx.arc(x, y - 4, 13, Math.PI, 0); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(x - 4, y - 4); ctx.lineTo(x, y - 17); ctx.lineTo(x + 4, y - 4); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#eef0ff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x - 12, y - 4); ctx.lineTo(x, y + 10); ctx.lineTo(x + 12, y - 4); ctx.moveTo(x, y - 4); ctx.lineTo(x, y + 10); ctx.stroke();
+  ctx.fillStyle = '#4a3a33'; ctx.fillRect(x - 3, y + 9, 6, 5);
+}
+function drawCanopy() {
+  const x = P.x + P.w / 2 - camX, y = P.y - 30, sw = Math.sin(tick * 0.08) * 2;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(sw * 0.02);
+  ctx.strokeStyle = 'rgba(238,240,255,.8)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(-24, 0); ctx.lineTo(-6, 28); ctx.moveTo(24, 0); ctx.lineTo(6, 28); ctx.moveTo(-8, -2); ctx.lineTo(-3, 28); ctx.moveTo(8, -2); ctx.lineTo(3, 28); ctx.stroke();
+  for (let k = 0; k < 6; k++) {
+    ctx.fillStyle = k % 2 ? '#ffffff' : '#f6a33b';
+    ctx.beginPath(); ctx.moveTo(0, -2); ctx.arc(0, 2, 26, Math.PI + k * Math.PI / 6, Math.PI + (k + 1) * Math.PI / 6); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+
 function drawMPlat(m) {
   const x = m.x - camX, y = m.y;
   if (x < -80 || x > W + 80) return;
+  if (m.boat) {
+    // barco de pesca com a marca na vela
+    const bx = m.x - camX, by = m.y + Math.sin(tick * 0.08) * 1.5;
+    if (bx < -140 || bx > W + 140) return;
+    ctx.fillStyle = '#6b4a32'; ctx.beginPath(); ctx.moveTo(bx - 6, by); ctx.lineTo(bx + m.w + 6, by); ctx.lineTo(bx + m.w - 10, by + 18); ctx.lineTo(bx + 10, by + 18); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#a8784e'; ctx.fillRect(bx - 6, by, m.w + 12, 4);
+    ctx.fillStyle = '#f6a33b'; ctx.fillRect(bx + 8, by + 8, m.w - 16, 3);
+    ctx.fillStyle = '#3a2418'; ctx.fillRect(bx + m.w / 2 - 2, by - 70, 4, 70);
+    ctx.fillStyle = '#f4ecd8'; ctx.beginPath(); ctx.moveTo(bx + m.w / 2 + 3, by - 68); ctx.quadraticCurveTo(bx + m.w / 2 + 44, by - 40, bx + m.w / 2 + 3, by - 8); ctx.closePath(); ctx.fill();
+    ctx.save(); ctx.translate(bx + m.w / 2 + 16, by - 38); ctx.rotate(Math.PI / 2);
+    ctx.font = '600 7px Orbitron, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#4a3a33'; ctx.fillText('COLODEDEUS', 0, 0); ctx.restore();
+    ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 1.5; ctx.beginPath();
+    for (let k = -10; k <= m.w + 10; k += 6) { const yy = by + 20 + Math.sin(k / 5 + tick * 0.2) * 1.5; k === -10 ? ctx.moveTo(bx + k, yy) : ctx.lineTo(bx + k, yy); } ctx.stroke();
+    return;
+  }
   const mar = colBioma[Math.floor(m.x / T)] === 'mar';
   const gl = ctx.createRadialGradient(x + m.w / 2, y + 12, 2, x + m.w / 2, y + 12, 40);
   gl.addColorStop(0, mar ? 'rgba(160,230,255,.35)' : 'rgba(255,90,209,.35)'); gl.addColorStop(1, 'rgba(0,0,0,0)');
@@ -3146,8 +3270,23 @@ function drawHelmet(r) {
   ctx.strokeStyle = p.cor; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
 }
 
+function drawGhost() {
+  const t = stateT, cx = P.x + P.w / 2 - camX + Math.sin(t * 0.12) * 6, cy = P.y + P.h / 2;
+  ctx.save(); ctx.translate(cx, cy);
+  ctx.globalAlpha = Math.min(1, t / 8) * (t > 80 ? Math.max(0, (105 - t) / 25) : 1);
+  const gl = ctx.createRadialGradient(0, 0, 4, 0, 0, 34); gl.addColorStop(0, 'rgba(200,230,255,.45)'); gl.addColorStop(1, 'rgba(200,230,255,0)');
+  ctx.fillStyle = gl; ctx.fillRect(-34, -34, 68, 68);
+  ctx.fillStyle = 'rgba(245,248,255,.92)'; ctx.beginPath(); ctx.moveTo(-13, 14); ctx.lineTo(-13, -2); ctx.arc(0, -2, 13, Math.PI, 0); ctx.lineTo(13, 14);
+  for (let k = 0; k < 4; k++) { const xx = 13 - (k + 1) * 6.5, w = Math.sin(t * 0.3 + k) * 2; ctx.quadraticCurveTo(xx + 3.25, 18 + w, xx, 14); }
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#2a2f6e'; ctx.beginPath(); ctx.ellipse(-5, -3, 2.6, 3.6, 0, 0, Math.PI * 2); ctx.ellipse(5, -3, 2.6, 3.6, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, 5, 2.2, 2.8, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = person().cor; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(0, -19, 8, 2.6, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+}
 function drawPlayer() {
   if (P.scale <= 0) return;
+  if (state === 'falling' && lastDeath) { drawGhost(); return; }
   const p = person();
   const cx = P.x + P.w / 2 - camX, by = P.y + P.h;
   const air = !P.onGround, f = P.face;
@@ -3496,6 +3635,8 @@ function render() {
     const ch = tiles[ty][tx];
     if (ch !== '.') drawTile(ch, tx, ty, tx * T - camX, ty * T);
   }
+  coasters.forEach(drawCoaster);
+  chutes.forEach(drawChuteItem);
   mplats.forEach(drawMPlat);
   rockets.forEach(drawRocket);
   coins.forEach(c => { if (!c.got) drawAtom(c); });
@@ -3507,6 +3648,8 @@ function render() {
   for (const c of carts) if (c !== P.cart) drawCart(c.x - camX, 9 * T, 0);
   if (P.y < H + 60) drawPlayer();
   if (P.cart && P.y < H + 60) drawCart(P.x + P.w / 2 - camX, P.y + P.h + 4, P.cart.v);
+  if (P.coaster) drawCoasterCar(P.coaster);
+  if (P.chute && !P.onGround && P.vy > 0.9 && state === 'play') drawCanopy();
   if (confused > 0 && state === 'play') {
     for (let k = 0; k < 3; k++) { const a = tick * 0.12 + k * 2.1; ctx.save(); ctx.translate(P.x + P.w / 2 - camX + Math.cos(a) * 16, P.y - 6 + Math.sin(a) * 5); ctx.fillStyle = '#ff7ad9'; heartPath(ctx, 0.28); ctx.fill(); ctx.restore(); }
   }
