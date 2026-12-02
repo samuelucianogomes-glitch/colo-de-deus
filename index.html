@@ -189,7 +189,7 @@ body.solo .only-solo{display:block}
         <p id="introInfo"></p>
         <p>Atravesse o espaço, colete os átomos e reviva cada passo do caminho. No fim, uma surpresa.</p>
         <button class="btn" id="btnStart">Começar missão</button>
-        <p class="small only-solo">No computador: ← → andam, espaço pula (de novo no ar: salto duplo), ↓ abaixa e ↑ sobe escadas. No celular: use os botões na tela.</p>
+        <p class="small only-solo">No computador: ← → andam, espaço pula (de novo no ar: salto duplo), ↓ abaixa e rasteja, ↑ sobe escadas. No celular: use os botões na tela.</p>
       </div>
     </div>
 
@@ -308,7 +308,7 @@ const PEOPLE = [
   { id: 'paulo', nome: 'Paulo Felipe', info: '23 anos · Araguari–Brasília', cor: '#ff5ad1', planeta: ['#ff9be6', '#7a1d6f'], seed: 23, ceu: ['#0a0618', '#2a0c3a', '#4a0f4a'], neb: ['255,90,209', '255,170,90'],
     desafio: 'DECISÃO',
     queda: 'Nem sempre o sentir sustenta o caminho.', },
-  { id: 'pierre', nome: 'Pierre', info: '20 anos · São Lourenço–Lavras', cor: '#4ff0ff', planeta: ['#8ff6ff', '#145a7a'], seed: 20, ceu: ['#03101c', '#0c2a44', '#0f3a4a'], neb: ['79,240,255', '120,140,255'],
+  { id: 'pierre', nome: 'Pierre', info: '20 anos · São Lourenço', cor: '#4ff0ff', planeta: ['#8ff6ff', '#145a7a'], seed: 20, ceu: ['#03101c', '#0c2a44', '#0f3a4a'], neb: ['79,240,255', '120,140,255'],
     desafio: 'PERSEVERAR',
     queda: 'Nem toda porta se abre na primeira vez.', },
   { id: 'luiz', nome: 'Luiz Otávio', info: '20 anos · Lavras', cor: '#7cf08a', planeta: ['#b8ffbf', '#1f6b3a'], seed: 2024, ceu: ['#03120c', '#0c2e24', '#173a2a'], neb: ['124,240,138', '79,240,255'],
@@ -327,7 +327,7 @@ const I = (icone, titulo, sub) => ({ icone, titulo, sub });
 const LEVANTA = 'Às vezes temos quedas, mas maior que a queda é Aquele que nos levanta. Não são os erros que nos definem, e sim a decisão que tomamos diante deles.';
 const JORNADA = {
   paulo: { estilo: 'interior', cidade: 'Araguari', missao: 'brasilia' },
-  pierre: { estilo: 'serra', cidade: 'Lavras', missao: 'bh' },
+  pierre: { estilo: 'serra', cidade: 'São Lourenço', missao: 'bh' },
   luiz: { estilo: 'ipes', cidade: 'Lavras', missao: 'bh' },
   vitor: { estilo: 'metropole', cidade: 'Belo Horizonte', missao: 'bh' },
   bob: { estilo: 'morros', cidade: 'Ribeirão das Neves', missao: 'bh' }
@@ -1073,7 +1073,8 @@ let tiles, COLS, markers, coinsDef, signs, respawnX, pitA, pitB, portalC, finish
 let enemiesDef = [], rocketsDef = [], regraDef = [], meteorsDef = [], trapA = 0, trapB = 0;
 let saintsDef = [], saintBan = null, colBioma = [];
 let mplatsDef = [], mplats = [], mpits = [], dgaps = [], cps = [], jumpEdge = false, convo = null, hintsShown = {}, lastDeathX = 0;
-const DESAFIO = ['montanharussa', ['plataformas', 'barco'], 'paraquedas', 'caverna', 'duplo', 'carrinho'];
+const DESAFIO = ['montanharussa', ['plataformas', 'barco'], 'paraquedas', 'caverna', ['duplo', 'tunel'], 'carrinho'];
+let tunnelsDef = [];
 let coastersDef = [], coasters = [], chutesDef = [], chutes = [];
 let cartsDef = [], carts = [];
 let ventsDef = [], windZones = [];
@@ -1085,7 +1086,7 @@ function buildLevel(p) {
   const R = (a, b) => a + Math.floor(rng() * (b - a + 1));
   tiles = [...Array(ROWS)].map(() => Array(MAXC).fill('.'));
   markers = []; coinsDef = []; signs = []; enemiesDef = []; rocketsDef = []; regraDef = []; meteorsDef = []; saintsDef = [];
-  mplatsDef = []; mpits = []; dgaps = []; cps = []; cartsDef = []; ventsDef = []; windZones = []; coastersDef = []; chutesDef = [];
+  mplatsDef = []; mpits = []; dgaps = []; cps = []; cartsDef = []; ventsDef = []; windZones = []; coastersDef = []; chutesDef = []; tunnelsDef = [];
   const ground = (a, b) => { for (let c = a; c <= b; c++) { tiles[9][c] = '#'; tiles[10][c] = '#'; } };
   const col = (c, h) => { for (let i = 0; i < h; i++) tiles[8 - i][c] = 'B'; };
   const coin = (c, r) => coinsDef.push({ x: c * T + 16, y: r * T + 16 });
@@ -1129,9 +1130,17 @@ function buildLevel(p) {
       // montanha-russa longa sobre o espaço
       const a = x, N = 60, X0 = (a + 4) * T, X1 = X0 + N * T;
       ground(a, a + 3);
-      coastersDef.push({ cx0: (a + 2) * T + 16, X0, X1, endX: X1 + 2 * T + 16 });
-      for (let k = 2; k < N; k += 4) { const xx = X0 + k * T; coinsDef.push({ x: xx, y: coasterY({ X0, X1 }, xx) - 44 }); }
+      const cp = buildCoasterPath((a + 2) * T + 16, X0, X1, X1 + 2 * T + 16);
+      coastersDef.push(cp);
+      cp.pts.forEach((q, i) => { if (i % 22 === 11 && !q.loop && q.x > X0 && q.x < X1) coinsDef.push({ x: q.x, y: q.y - 44 }); });
       ground(a + 4 + N, a + 4 + N + 4); x = a + 4 + N + 5;
+    } else if (ds === 'tunel') {
+      // túnel baixo e comprido: só passa rastejando
+      ground(x, x + 13);
+      for (let r = 0; r <= 7; r++) for (let c = x + 2; c <= x + 10; c++) tiles[r][c] = 'R';
+      tunnelsDef.push((x + 2) * T);
+      for (let k = 0; k < 4; k++) coin(x + 3 + k * 2, 8);
+      x += 14;
     } else if (ds === 'barco') {
       // barco que atravessa o mar quando o formando sobe nele
       ground(x, x + 2);
@@ -1184,7 +1193,7 @@ function buildLevel(p) {
   };
   const groundCols = (a, b) => { const out = []; for (let c = a; c <= b; c++) if (tiles[9][c] === '#' && tiles[8][c] === '.') out.push(c); return out; };
   const spread = (cols, k) => [...Array(k)].map((_, i) => cols[Math.round(i * (cols.length - 1) / (k - 1))]);
-  ground(0, 11); signs.push({ c: 6, text: JORNADA[p.id].cidade.toUpperCase() }); x = 12;
+  ground(0, 11); signs.push({ c: 6, text: JORNADA[p.id].cidade.toUpperCase(), big: true }); x = 12;
   zonas.slice(0, -1).forEach((z, i) => { const x0 = i ? x * T : 0; gap(R(1, 2)); zones.push({ ...z, x0, px: i ? x * T + 22 : 0, fase: FASE_DA_ZONA[i] }); segment(z.item, i, false); });
   gap(2);
   ground(x, x + 9); respawnX = (x + 2) * T; signs.push({ c: x + 7, text: p.desafio });
@@ -1201,6 +1210,8 @@ function buildLevel(p) {
   trapA = x * T; trapB = (x + 4) * T;
   x += 16;
   COLS = x;
+  // placa grande com o nome do lugar logo depois de cada portal
+  zones.forEach((z, i) => { if (i) signs.push({ c: Math.floor(z.px / T) + 1, text: z.nome, big: true }); });
   colBioma = [];
   for (let c = 0; c < COLS; c++) { let k = 0; zones.forEach((z, i) => { if (c * T >= z.x0) k = i; }); colBioma[c] = BIOMAS[k]; }
   finishX = portalC * T + 16;
@@ -1243,7 +1254,7 @@ function placeAt(x) { P.h = 46; P.crouch = P.climb = P.dbl = false; P.plat = nul
 const resetEnemies = () => { enemies = enemiesDef.map(e => ({ ...e, alive: true, cd: 60, hy: 0, hv: 0, charge: 0, vx: 0, pull: false, hp: e.tipo === 'diabo' || e.tipo === 'ira' ? 2 : 1, hurt: 0, shotN: 0 })); invuln = 0;
   mplats = mplatsDef.map(m => ({ ...m, x: m.x0, dx: 0 })); shots = []; trap = null; medoFlash = 0; slowed = false; confused = 0;
   carts = cartsDef.map(c => ({ x: c.x0, endX: c.endX, v: 0, done: false }));
-  coasters = coastersDef.map(c => ({ ...c, x: c.cx0, v: 0, done: false }));
+  coasters = coastersDef.map(c => ({ ...c, x: c.pts[0].x, s: 0, i: 0, v: 0, done: false }));
   chutes = chutesDef.map(c => ({ ...c, got: false })); };
 const trapArmed = () => pitFallen && ((rec && rec.kind === 'fake') || travado());
 const mPhase = m => (tick + m.ph) % 200;
@@ -1474,22 +1485,43 @@ function hSolid() {
     for (let ty = top; ty <= bot; ty++) if (solidAt(tx, ty)) { P.x = (tx + 1) * T; break; }
   }
 }
-function coasterY(c, x) {
-  if (x <= c.X0 || x >= c.X1) return 9 * T;
-  const u = (x - c.X0) / (c.X1 - c.X0);
-  return 9 * T - 135 * Math.sin(Math.PI * u * 4) ** 2 * (1 - 0.3 * u);
+/* Trilho da montanha-russa: subidas, um looping no meio e mais subidas */
+function buildCoasterPath(x0, X0, X1, endX) {
+  const pts = [], base = 9 * T, push = (x, y, loop) => pts.push({ x, y, loop: !!loop });
+  for (let x = x0; x < X0; x += 4) push(x, base);
+  const mid = X0 + (X1 - X0) * 0.45, r = 72;
+  for (let x = X0; x < mid; x += 4) { const u = (x - X0) / (mid - X0); push(x, base - 125 * Math.sin(Math.PI * u * 2) ** 2); }
+  for (let th = Math.PI / 2; th > -1.5 * Math.PI; th -= 0.045) { const k = (Math.PI / 2 - th) / (2 * Math.PI); push(mid + k * 30 + r * Math.cos(th), base - r + r * Math.sin(th), true); }
+  const m2 = mid + 30;
+  for (let x = m2; x < X1; x += 4) { const u = (x - m2) / (X1 - m2); push(x, base - 110 * Math.sin(Math.PI * u * 2) ** 2); }
+  for (let x = X1; x <= endX; x += 4) push(x, base);
+  let sum = 0; pts[0].s = 0;
+  for (let i = 1; i < pts.length; i++) { sum += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); pts[i].s = sum; }
+  return { pts, S: sum };
 }
-function updateCoaster() {
-  const c = P.coaster, y0 = coasterY(c, c.x), y1 = coasterY(c, c.x + 4), slope = (y1 - y0) / 4;
-  c.v = Math.max(1.8, Math.min(7.5, c.v + slope * 0.24 - 0.003));
-  c.x += c.v;
-  if (c.x >= c.endX) {
-    c.x = c.endX; c.done = true; P.coaster = null;
-    P.x = c.x + 26 - P.w / 2; P.y = 9 * T - P.h; P.vx = 0; P.vy = -5; P.onGround = false; sfx.stomp();
+function coasterAt(c, sPos) {
+  const p = c.pts; let i = c.i || 0;
+  while (i < p.length - 2 && p[i + 1].s < sPos) i++;
+  while (i > 0 && p[i].s > sPos) i--;
+  c.i = i;
+  const a = p[i], b = p[Math.min(p.length - 1, i + 1)], seg = Math.max(0.001, b.s - a.s), k = Math.max(0, Math.min(1, (sPos - a.s) / seg));
+  return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, ty: (b.y - a.y) / seg, ang: Math.atan2(b.y - a.y, b.x - a.x), loop: a.loop };
+}
+function updateCoaster(dir) {
+  const c = P.coaster, q = coasterAt(c, c.s);
+  // a descida acelera; o formando controla: → acelera, ← freia
+  c.v += q.ty * 0.22 + (dir > 0 ? 0.07 : dir < 0 ? -0.14 : 0) - 0.004;
+  c.v = Math.max(q.loop ? 2.6 : 1.2, Math.min(8.5, c.v));
+  c.s += c.v;
+  if (c.s >= c.S) {
+    const e = c.pts[c.pts.length - 1];
+    c.s = c.S; c.x = e.x; c.done = true; P.coaster = null;
+    P.x = e.x + 26 - P.w / 2; P.y = 9 * T - P.h; P.vx = 0; P.vy = -5; P.onGround = false; sfx.stomp();
     return;
   }
-  P.x = c.x - P.w / 2; P.y = coasterY(c, c.x) - 12 - P.h; P.vx = c.v; P.vy = 0; P.onGround = true; P.face = 1; P.anim++;
-  if (tick % 10 === 0) sfx.crack();
+  const n = coasterAt(c, c.s); c.x = n.x;
+  P.x = n.x - P.w / 2; P.y = n.y - 12 - P.h; P.vx = c.v; P.vy = 0; P.onGround = true; P.face = 1; P.anim++;
+  if (tick % Math.max(3, Math.round(14 - c.v)) === 0) sfx.crack();
 }
 function groundGrip() {
   const cx = P.x + P.w / 2, tx = Math.floor(cx / T), ty = Math.floor((P.y + P.h + 1) / T);
@@ -1838,7 +1870,7 @@ function update() {
       if (confused > 0) { confused--; dir = -dir; }
       jump = keys.jump || (keys.up && !nearLadder()); edge = jumpEdge; jumpEdge = false;
     }
-    if (P.coaster) updateCoaster(); else physics(dir, jump, true, up, down, edge);
+    if (P.coaster) updateCoaster(dir); else physics(dir, jump, true, up, down, edge);
     // montanha-russa: embarca no carrinho parado
     if (!P.coaster) for (const c of coasters) if (!c.done && P.onGround && Math.abs(P.x + P.w / 2 - c.x) < 14) {
       P.coaster = c; c.v = 2.2; setCrouch(false); sfx.warp();
@@ -1871,7 +1903,8 @@ function update() {
       if (mpits.some(p => p.a - P.x > 0 && p.a - P.x < 150)) hint('M', 'PULE NAS PLATAFORMAS');
       if (dgaps.some(g => g - P.x > 0 && g - P.x < 150)) hint('D', 'PULE 2× NO AR: SALTO DUPLO');
       if (carts.some(k => !k.done && k.x - P.x > 0 && k.x - P.x < 170)) hint('C', 'SUBA NO CARRINHO E PULE OS BURACOS');
-      if (coasters.some(k => !k.done && k.x - P.x > 0 && k.x - P.x < 170)) hint('Q', 'SUBA NA MONTANHA-RUSSA!');
+      if (coasters.some(k => !k.done && k.x - P.x > 0 && k.x - P.x < 170)) hint('Q', 'SUBA NA MONTANHA-RUSSA! → ACELERA, ← FREIA');
+      if (tunnelsDef.some(t => t - P.x > 0 && t - P.x < 170)) hint('T', '▼ RASTEJE PELO TÚNEL');
       if (chutes.some(k => !k.got && Math.abs(k.x - P.x) < 120)) hint('P', 'PEGUE O PARAQUEDAS E PLANE');
       if (mplats.some(m => m.boat && !m.go && m.x - P.x > 0 && m.x - P.x < 170)) hint('B', 'SUBA NO BARCO PARA ATRAVESSAR');
       if (near('I')) hint('I', 'CHÃO DE GELO: ESCORREGA!');
@@ -2808,7 +2841,19 @@ function drawTile(ch, tx, ty, x, y) {
 
 function drawSign(s) {
   const x = s.c * T + 16 - camX, y = 9 * T;
-  if (x < -100 || x > W + 100) return;
+  if (x < -160 || x > W + 160) return;
+  if (s.big) {
+    ctx.font = '800 14px Orbitron, sans-serif';
+    const w = ctx.measureText(s.text).width + 50;
+    ctx.fillStyle = '#5a60a0'; ctx.fillRect(x - 3, y - 76, 6, 76);
+    ctx.fillStyle = 'rgba(8,8,34,.88)'; ctx.beginPath(); ctx.roundRect(x - w / 2, y - 112, w, 36, 10); ctx.fill();
+    ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.stroke();
+    const px = x - w / 2 + 18, py = y - 98;
+    ctx.fillStyle = MG; ctx.beginPath(); ctx.arc(px, py, 6, Math.PI, 0); ctx.lineTo(px, py + 11); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(px, py, 2.4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(s.text, px + 12, y - 93);
+    return;
+  }
   ctx.fillStyle = '#5a60a0'; ctx.fillRect(x - 2, y - 44, 4, 44);
   ctx.font = '800 11px Orbitron, sans-serif';
   const w = ctx.measureText(s.text).width + 22;
@@ -3116,24 +3161,50 @@ function drawCart(cx, feet, v) {
   ctx.fillStyle = '#f6a33b'; ctx.fillRect(tx, ty + 5, w1 + w2, 1.2);
 }
 
-function drawCoasterCar(c) {
-  const y0 = coasterY(c, c.x - 6), y1 = coasterY(c, c.x + 6), ang = Math.atan2(y1 - y0, 12);
-  ctx.save(); ctx.translate(c.x - camX, coasterY(c, c.x)); ctx.rotate(ang); drawCart(0, 0, c.v); ctx.restore();
-}
 function drawCoaster(c) {
-  const a = Math.max(c.X0 - 40, camX - 60), b = Math.min(c.X1 + 40, camX + W + 60);
-  if (a < b) {
-    ctx.strokeStyle = '#3a2f6e'; ctx.lineWidth = 4;
-    ctx.beginPath(); for (let x = Math.ceil(a / 48) * 48; x <= b; x += 48) { const y = coasterY(c, x); ctx.moveTo(x - camX, y + 6); ctx.lineTo(x - camX, H); } ctx.stroke();
-    ctx.strokeStyle = '#ff5ad1'; ctx.lineWidth = 3; ctx.beginPath();
-    for (let x = a; x <= b; x += 6) { const y = coasterY(c, x); x === a ? ctx.moveTo(x - camX, y) : ctx.lineTo(x - camX, y); } ctx.stroke();
-    ctx.strokeStyle = '#4ff0ff'; ctx.lineWidth = 2; ctx.beginPath();
-    for (let x = a; x <= b; x += 6) { const y = coasterY(c, x) + 6; x === a ? ctx.moveTo(x - camX, y) : ctx.lineTo(x - camX, y); } ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 2; ctx.beginPath();
-    for (let x = Math.ceil(a / 16) * 16; x <= b; x += 16) { const y = coasterY(c, x); ctx.moveTo(x - camX, y); ctx.lineTo(x - camX, y + 6); } ctx.stroke();
+  const p = c.pts, L = camX - 100, Rr = camX + W + 100;
+  ctx.strokeStyle = '#3a2f6e'; ctx.lineWidth = 4; ctx.beginPath();
+  for (let i = 0; i < p.length; i += 12) { const q = p[i]; if (q.x < L || q.x > Rr || (q.loop && q.y < 9 * T - 40)) continue; ctx.moveTo(q.x - camX, q.y + 6); ctx.lineTo(q.x - camX, H); }
+  ctx.stroke();
+  for (const [col, off, lw] of [['#ff5ad1', 0, 3], ['#4ff0ff', 6, 2]]) {
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); let on = false;
+    for (let i = 0; i < p.length - 1; i++) {
+      const a = p[i]; if (a.x < L || a.x > Rr) { on = false; continue; }
+      const b = p[i + 1], sg = Math.hypot(b.x - a.x, b.y - a.y) || 1, nx = -(b.y - a.y) / sg, ny = (b.x - a.x) / sg;
+      const X = a.x - camX + nx * off, Y = a.y + ny * off;
+      on ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); on = true;
+    }
+    ctx.stroke();
   }
-  if (P.coaster !== c) { const x = c.x - camX; if (x > -80 && x < W + 80) drawCart(x, 9 * T, 0); }
+  ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 2; ctx.beginPath();
+  for (let i = 0; i < p.length - 1; i += 4) {
+    const a = p[i]; if (a.x < L || a.x > Rr) continue;
+    const b = p[i + 1], sg = Math.hypot(b.x - a.x, b.y - a.y) || 1, nx = -(b.y - a.y) / sg, ny = (b.x - a.x) / sg;
+    ctx.moveTo(a.x - camX, a.y); ctx.lineTo(a.x - camX + nx * 6, a.y + ny * 6);
+  }
+  ctx.stroke();
+  if (P.coaster !== c) {
+    const q = coasterAt(c, c.s);
+    if (q.x - camX > -80 && q.x - camX < W + 80) { ctx.save(); ctx.translate(q.x - camX, q.y); ctx.rotate(q.ang); drawCart(0, 0, 0); ctx.restore(); }
+  }
 }
+// no looping o formando gira junto com o carrinho
+function drawCoasterRide(c) {
+  const q = coasterAt(c, c.s);
+  ctx.save(); ctx.translate(q.x - camX, q.y); ctx.rotate(q.ang);
+  const sx = P.x, sy = P.y, cs = camX; camX = 0; P.x = -P.w / 2; P.y = -12 - P.h; drawPlayer(); P.x = sx; P.y = sy; camX = cs;
+  drawCart(0, 0, c.v);
+  ctx.restore();
+}
+function drawSpeedo() {
+  const c = P.coaster, bw = 150, bx = W / 2 - bw / 2, by = 96, k = Math.min(1, c.v / 8.5);
+  ctx.fillStyle = 'rgba(6,6,28,.75)'; ctx.beginPath(); ctx.roundRect(bx - 12, by - 22, bw + 24, isAuto() ? 34 : 48, 10); ctx.fill();
+  ctx.font = '800 9px Orbitron, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#eef0ff'; ctx.fillText('VELOCIDADE', W / 2, by - 12);
+  ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fillRect(bx, by - 3, bw, 7);
+  ctx.fillStyle = k > 0.75 ? '#ff5ad1' : k > 0.45 ? GOLD : CY; ctx.fillRect(bx, by - 3, bw * k, 7);
+  if (!isAuto()) { ctx.font = '700 10px Nunito, sans-serif'; ctx.fillStyle = '#9ea3d8'; ctx.fillText('→ acelera · ← freia', W / 2, by + 15); }
+}
+
 function drawChuteItem(ch) {
   if (ch.got) return;
   const x = ch.x - camX, y = ch.y + Math.sin(tick * 0.06) * 3;
@@ -3297,7 +3368,10 @@ function drawPlayer() {
   ctx.save(); ctx.translate(cx, by); ctx.scale(P.scale, P.scale);
   if (invuln > 0 && Math.floor(invuln / 5) % 2) ctx.globalAlpha = 0.4;
   if (state === 'winning' || state === 'warpin' || state === 'warpout') ctx.rotate((1 - P.scale) * 6);
-  if (P.crouch) ctx.scale(1.12, HC / HS);
+  if (P.crouch) {
+    if (Math.abs(P.vx) > 0.1 && state === 'play') { ctx.translate(-f * 21, -11 + Math.sin(P.anim * 0.3) * 1.2); ctx.rotate(f * Math.PI / 2); ctx.scale(0.85, 0.85); }
+    else ctx.scale(1.12, HC / HS);
+  }
   // mochila
   ctx.fillStyle = '#9aa0c8'; ctx.beginPath(); ctx.roundRect(-f * 10 - 5, -24, 10, 15, 3); ctx.fill();
   // pernas
@@ -3350,6 +3424,14 @@ function drawHUD() {
   ctx.fillStyle = 'rgba(6,6,28,.6)'; ctx.beginPath(); ctx.roundRect(10, 42, fw + vw + 44, 20, 10); ctx.fill();
   ctx.fillStyle = '#eef0ff'; ctx.fillText(ft, 22, 52.5);
   ctx.fillStyle = V.cor; ctx.fillText(vt, 34 + fw, 52.5);
+  const lugar = zones[curZone] ? zones[curZone].nome : '';
+  if (lugar) {
+    const lw = ctx.measureText(lugar).width;
+    ctx.fillStyle = 'rgba(6,6,28,.6)'; ctx.beginPath(); ctx.roundRect(10, 66, lw + 36, 20, 10); ctx.fill();
+    ctx.fillStyle = MG; ctx.beginPath(); ctx.arc(23, 73, 4.5, Math.PI, 0); ctx.lineTo(23, 81); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(23, 73, 1.7, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#eef0ff'; ctx.textAlign = 'left'; ctx.fillText(lugar, 33, 76.5);
+  }
 
   const villainLine = (k, y) => {
     const f = VILOES[k];
@@ -3648,9 +3730,9 @@ function render() {
   enemies.forEach(drawEnemy);
   shots.forEach(drawShot);
   for (const c of carts) if (c !== P.cart) drawCart(c.x - camX, 9 * T, 0);
-  if (P.y < H + 60) drawPlayer();
+  if (P.y < H + 60 && !P.coaster) drawPlayer();
   if (P.cart && P.y < H + 60) drawCart(P.x + P.w / 2 - camX, P.y + P.h + 4, P.cart.v);
-  if (P.coaster) drawCoasterCar(P.coaster);
+  if (P.coaster) drawCoasterRide(P.coaster);
   if (P.chute && !P.onGround && P.vy > 0.9 && state === 'play') drawCanopy();
   if (confused > 0 && state === 'play') {
     for (let k = 0; k < 3; k++) { const a = tick * 0.12 + k * 2.1; ctx.save(); ctx.translate(P.x + P.w / 2 - camX + Math.cos(a) * 16, P.y - 6 + Math.sin(a) * 5); ctx.fillStyle = '#ff7ad9'; heartPath(ctx, 0.28); ctx.fill(); ctx.restore(); }
@@ -3699,6 +3781,7 @@ function render() {
   if (medoFlash > 0) { ctx.fillStyle = `rgba(8,0,24,${0.55 * medoFlash / 22})`; ctx.fillRect(0, 0, W, H); }
   if (state !== 'intro' && state !== 'title' && state !== 'conversa') drawHUD();
   if (state === 'conversa') drawConvo();
+  if (P.coaster && state === 'play') drawSpeedo();
   if (state === 'phaseclear') drawPhaseClear();
   if (rec) drawRecOverlays();
   else if (state === 'gameover') drawGameOver();
