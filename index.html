@@ -139,6 +139,7 @@ body.solo .solobar{display:flex}
 .librow{display:flex;gap:8px;width:100%}
 .librow input{flex:1;min-width:0;text-align:center;font-family:var(--display);letter-spacing:.2em;font-size:16px}
 .libcode{font-size:12px;color:var(--gold);font-weight:800}
+.reelopt{display:flex;gap:8px;align-items:center;margin:4px 0 8px;cursor:pointer}
 .only-solo{display:none}
 body.solo .only-solo{display:block}
 @media (hover:hover) and (pointer:fine){body.solo #touch{display:none!important}}
@@ -268,7 +269,8 @@ body.solo .only-solo{display:block}
 
   <h2 class="sec-title only-formador">Vídeo para enviar</h2>
   <div class="video-panel only-formador">
-    <p class="hint">Escolha o formando na tripulação e grave. O jogo roda sozinho e vira um vídeo para baixar e mandar. O vídeo junta os melhores momentos da missão, com cortes, e dura menos de 1 minuto (a pegadinha também). A gravação acontece em tempo real: deixe esta aba aberta e visível até o fim, cerca de 1 minuto. Adicione a foto antes, porque ela aparece no anúncio final.</p>
+    <p class="hint">Escolha o formando na tripulação e grave. O jogo roda sozinho e vira um vídeo para baixar e mandar. O vídeo junta os melhores momentos da missão, com cortes, e dura menos de 1 minuto (a pegadinha também). No formato Reels ele sai em pé, pronto para o Instagram. A gravação acontece em tempo real: deixe esta aba aberta e visível até o fim, cerca de 1 minuto. Adicione a foto antes, porque ela aparece no anúncio final.</p>
+    <label class="small reelopt"><input type="checkbox" id="recReels" checked> Formato Reels / Stories (vertical 9:16)</label>
     <div class="row">
       <button class="btn" id="btnRecReal" type="button">Gravar vídeo da missão: <span id="recWho">Paulo Felipe</span></button>
       <button class="btn ghost" id="btnRecFake" type="button">Gravar pegadinha: Game Over</button>
@@ -958,8 +960,8 @@ function baseRes() {
 }
 function fit() {
   const solo = document.body.classList.contains('solo');
-  W = solo ? Math.round(Math.max(560, Math.min(960, H * innerWidth / Math.max(1, innerHeight)))) : 640;
-  setRes(rec ? 2 : baseRes());
+  W = rec && rec.rc ? 560 : solo ? Math.round(Math.max(560, Math.min(960, H * innerWidth / Math.max(1, innerHeight)))) : 640;
+  setRes(rec ? (rec.rc ? 1.3 : 2) : baseRes());
   if (solo) {
     const k = Math.min(innerWidth / W, innerHeight / H), bar = $('soloBar');
     cv.style.width = W * k + 'px'; cv.style.height = H * k + 'px';
@@ -3729,15 +3731,68 @@ function recDirector() {
   if (rec && !rec.stopping && recWants() && rec.mr.state === 'paused') { try { rec.mr.resume(); } catch (e) {} }
 }
 
+/* Quadro vertical 9:16 para Reels: cabeçalho, o jogo no meio e a fase/progresso embaixo */
+function composeReel() {
+  const c = rec.rctx, RW = 1080, RH = 1920, p = person();
+  c.setTransform(rec.rc.width / RW, 0, 0, rec.rc.width / RW, 0, 0);
+  const won = state === 'won', aparecida = state === 'landing' || state === 'encounter' || state === 'winning';
+  const g = c.createLinearGradient(0, 0, 0, RH);
+  if (won) { g.addColorStop(0, '#f8b44e'); g.addColorStop(1, '#e48a26'); }
+  else { g.addColorStop(0, '#0b0a2e'); g.addColorStop(0.5, '#1d1356'); g.addColorStop(1, '#0b0a2e'); }
+  c.fillStyle = g; c.fillRect(0, 0, RW, RH);
+  if (!won) for (let i = 0; i < 70; i++) {
+    c.fillStyle = `rgba(255,255,255,${0.25 + 0.35 * Math.sin(tick * 0.05 + i)})`;
+    const sy = rnd(i * 3 + 7) * RH; if (sy > 520 && sy < 1260) continue;
+    c.fillRect(rnd(i + 17) * RW, sy, 3, 3);
+  }
+  c.textAlign = 'left'; c.textBaseline = 'middle';
+  // cabeçalho
+  c.font = '800 92px Orbitron, sans-serif';
+  const w1 = c.measureText('COLO DE ').width, w2 = c.measureText('DEUS').width, hx = RW / 2 - (w1 + w2) / 2;
+  c.fillStyle = '#ffffff'; c.fillText('COLO DE ', hx, 250);
+  c.shadowColor = won ? 'rgba(74,58,51,.5)' : CY; c.shadowBlur = won ? 0 : 24; c.fillStyle = won ? '#4a3a33' : CY; c.fillText('DEUS', hx + w1, 250); c.shadowBlur = 0;
+  c.textAlign = 'center';
+  c.font = '600 36px Orbitron, sans-serif'; c.fillStyle = won ? '#fff7ea' : MG; c.fillText('GERAÇÃO ATÔMIKA', RW / 2, 330);
+  c.font = '800 54px Nunito, sans-serif'; c.fillStyle = '#ffffff'; c.fillText('A missão de ' + p.nome, RW / 2, 440);
+  // o jogo
+  const gx = 24, gw = RW - 48, gh = Math.round(gw * H / W), gy = 540;
+  c.save(); c.shadowColor = won ? 'rgba(74,58,51,.45)' : 'rgba(79,240,255,.55)'; c.shadowBlur = 40;
+  c.fillStyle = '#000'; c.beginPath(); c.roundRect(gx, gy, gw, gh, 30); c.fill(); c.restore();
+  c.save(); c.beginPath(); c.roundRect(gx, gy, gw, gh, 30); c.clip(); c.drawImage(cv, gx, gy, gw, gh); c.restore();
+  c.strokeStyle = won ? '#fff7ea' : 'rgba(79,240,255,.8)'; c.lineWidth = 4; c.beginPath(); c.roundRect(gx, gy, gw, gh, 30); c.stroke();
+  // fase e progresso
+  const ty = gy + gh + 90;
+  const label = state === 'title' ? 'A MISSÃO COMEÇA' : won ? 'BEM-VINDO AO ANO 02' : aparecida ? 'RUMO A APARECIDA' : state === 'gameover' ? 'GAME OVER' : 'FASE ' + (curZone + 1) + ' DE 7 · ' + BIOMA_NOME[curZone];
+  c.font = '800 44px Orbitron, sans-serif'; c.fillStyle = won ? '#ffffff' : state === 'gameover' ? '#ff3b5c' : GOLD; c.fillText(label, RW / 2, ty);
+  const bx = 150, bw = RW - 300, by = ty + 90, pr = won || aparecida ? 1 : progress();
+  c.fillStyle = won ? 'rgba(74,58,51,.25)' : 'rgba(255,255,255,.16)'; c.beginPath(); c.roundRect(bx, by - 7, bw, 14, 7); c.fill();
+  c.fillStyle = won ? '#4a3a33' : CY; c.beginPath(); c.roundRect(bx, by - 7, Math.max(14, bw * pr), 14, 7); c.fill();
+  c.fillStyle = '#4f9dff'; c.beginPath(); c.arc(bx - 30, by, 16, 0, Math.PI * 2); c.fill(); c.fillStyle = '#7cf08a'; c.fillRect(bx - 38, by - 8, 10, 7);
+  c.fillStyle = '#eef0ff'; c.beginPath(); c.moveTo(bx + bw + 22, by + 18); c.lineTo(bx + bw + 22, by - 6); c.quadraticCurveTo(bx + bw + 32, by - 26, bx + bw + 42, by - 6); c.lineTo(bx + bw + 42, by + 18); c.closePath(); c.fill();
+  c.fillStyle = MG; c.fillRect(bx + bw + 16, by + 8, 6, 12); c.fillRect(bx + bw + 42, by + 8, 6, 12);
+  c.fillStyle = '#e9ecf5'; c.beginPath(); c.arc(bx + bw * pr, by, 14, 0, Math.PI * 2); c.fill();
+  // assinatura
+  c.save(); c.translate(RW / 2, ty + 250); c.rotate(-0.05);
+  c.font = '400 60px "Kaushan Script", cursive'; c.fillStyle = '#ffffff'; c.fillText('Tão comunidade que parece uma família!', 0, 0); c.restore();
+  c.textAlign = 'left';
+  c.font = '600 36px Orbitron, sans-serif'; const m1 = c.measureText('COLODE').width;
+  c.font = '900 36px Orbitron, sans-serif'; const m2 = c.measureText('DEUS').width;
+  const mx = RW / 2 - (m1 + m2) / 2, my = ty + 350;
+  c.fillStyle = '#ffffff'; c.font = '600 36px Orbitron, sans-serif'; c.fillText('COLODE', mx, my);
+  c.font = '900 36px Orbitron, sans-serif'; c.fillText('DEUS', mx + m1, my);
+}
+
 /* ---------- Loop ---------- */
 let last = performance.now(), acc = 0;
 const STEP = 1000 / 60;
 function frame(now) {
-  acc += Math.min(100, now - last); last = now;
+  // gravando, o jogo acompanha o relógio mesmo se o computador estiver lento
+  acc += Math.min(rec ? 400 : 100, now - last); last = now;
   recDirector();
   while (acc >= STEP) { for (let k = 0; k < ups(); k++) update(); acc -= STEP; if (rec && !recWants()) break; }
   render();
   if (rec && rec.flash > 0) { ctx.setTransform(S, 0, 0, S, 0, 0); ctx.fillStyle = `rgba(255,255,255,${0.55 * rec.flash / 12})`; ctx.fillRect(0, 0, W, H); rec.flash--; }
+  if (rec && rec.rctx) composeReel();
   requestAnimationFrame(frame);
 }
 selectPerson(0);
@@ -3774,15 +3829,19 @@ function startRecording(kind) {
   $('stage').scrollIntoView({ behavior: 'smooth', block: 'center' });
   selectPerson(cur);
   setRes(2);
-  const stream = cv.captureStream(30);
+  const reels = $('recReels') ? $('recReels').checked : true;
+  let rc = null, rctx = null;
+  if (reels) { W = 560; rc = document.createElement('canvas'); rc.width = 720; rc.height = 1280; rctx = rc.getContext('2d'); }
+  setRes(reels ? 1.3 : 2);
+  const stream = (rc || cv).captureStream(30);
   if (ac) { recDest = ac.createMediaStreamDestination(); recDest.stream.getAudioTracks().forEach(t => stream.addTrack(t)); }
   let mr;
-  try { mr = new MediaRecorder(stream, { mimeType: mime.m, videoBitsPerSecond: 2200000 }); }
-  catch (e) { setRes(baseRes()); recDest = null; alert('Não foi possível iniciar a gravação neste navegador.'); return; }
+  try { mr = new MediaRecorder(stream, { mimeType: mime.m, videoBitsPerSecond: reels ? 4500000 : 2200000 }); }
+  catch (e) { fit(); recDest = null; alert('Não foi possível iniciar a gravação neste navegador.'); return; }
   const chunks = [];
   mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   mr.onstop = () => finishRecording();
-  rec = { kind, mr, stream, chunks, mime, stopping: false, cancel: false, hold: 0, flash: 0 };
+  rec = { kind, mr, stream, chunks, mime, stopping: false, cancel: false, hold: 0, flash: 0, rc, rctx };
   ovIntro.hidden = ovFell.hidden = ovWon.hidden = storyEl.hidden = $('ovRec').hidden = true;
   $('recBadgeTxt').textContent = kind === 'fake' ? 'Gravando a pegadinha' : 'Gravando';
   setRecUI(true);
@@ -3798,11 +3857,11 @@ function finishRecording() {
   const r = rec; if (!r) return;
   rec = null; recDest = null;
   r.stream.getTracks().forEach(t => t.stop());
-  setRes(baseRes()); setRecUI(false);
+  fit(); setRecUI(false);
   if (r.cancel) { selectPerson(cur); return; }
   const p = person();
   recBlob = new Blob(r.chunks, { type: r.mime.m.split(';')[0] });
-  recName = 'colo-de-deus-' + p.id + (r.kind === 'fake' ? '-game-over' : '-ano-02') + '.' + r.mime.e;
+  recName = 'colo-de-deus-' + p.id + (r.kind === 'fake' ? '-game-over' : '-ano-02') + (r.rc ? '-reels' : '') + '.' + r.mime.e;
   state = 'recdone';
   storyEl.hidden = true;
   $('recTitle').textContent = r.kind === 'fake' ? 'Pegadinha pronta' : 'Vídeo da missão pronto';
