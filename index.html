@@ -145,6 +145,10 @@ body.solo .solobar{display:flex}
 .librow{display:flex;gap:8px;width:100%}
 .librow input{flex:1;min-width:0;text-align:center;font-family:var(--display);letter-spacing:.2em;font-size:16px}
 .libcode{font-size:12px;color:var(--gold);font-weight:800}
+.qrbtn{font-size:12px;padding:6px 12px;min-height:0}
+#ovQr{position:fixed;inset:0;z-index:30;background:rgba(6,6,28,.92)}
+#qrImg{width:min(78vw,320px);height:auto;border-radius:14px;box-shadow:0 0 40px rgba(79,240,255,.35)}
+#qrLink{word-break:break-all;font-size:12px;color:var(--muted)}
 #ovFs{background:rgba(6,6,28,.95);z-index:8}
 body.solo #ovFs{position:fixed;inset:0;padding:20px}
 #ovFs p{max-width:420px}
@@ -223,6 +227,20 @@ body.solo .only-solo{display:block}
           <button class="btn" id="btnNext">Próximo formando</button>
           <button class="btn ghost" id="btnAgain">Jogar de novo</button>
         </div>
+      </div>
+    </div>
+
+    <div class="ov" id="ovQr" hidden>
+      <div class="card">
+        <h2 id="qrTitle">QR da missão</h2>
+        <img id="qrImg" alt="QR code da missão">
+        <p id="qrLink"></p>
+        <p class="small">Aponte a câmera do celular: abre direto a missão do formando. No Android, ao tocar em “Começar missão” o jogo já fica em tela cheia. No iPhone, peça para ele usar “Adicionar à Tela de Início”: o ícone abre direto na missão dele.</p>
+        <div class="row">
+          <button class="btn" id="qrSave" type="button">Baixar QR</button>
+          <button class="btn ghost" id="qrClose" type="button">Fechar</button>
+        </div>
+        <p class="small" id="qrMsg" role="status"></p>
       </div>
     </div>
 
@@ -955,6 +973,7 @@ PEOPLE.forEach((p, i) => {
   m.className = 'member'; m.dataset.i = i;
   m.innerHTML = `<button class="pick" type="button"><img src="${initialsSvg(p)}" alt="Iniciais de ${p.nome}"><strong>${p.nome}</strong><span>${p.info}</span></button>
     <span class="libcode only-formador">Código de liberação: ${libCodeOf(p)}</span>
+    <button class="btn ghost qrbtn only-formador" type="button" data-qr="${p.id}">QR da missão</button>
     <label class="file only-formador"><span data-photo="${p.id}">Adicionar foto</span><input type="file" id="foto-${p.id}" accept="image/*"></label>`;
   crew.appendChild(m);
   m.querySelector('.pick').addEventListener('click', () => { if (rec) return; $('ovRec').hidden = true; selectPerson(i); $('stage').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
@@ -3924,6 +3943,8 @@ try { document.fonts && document.fonts.load('40px "Kaushan Script"'); } catch (e
 requestAnimationFrame(frame);
 setTimeout(() => {
   let saved = ''; try { saved = sessionStorage.getItem('cdd-chave') || ''; } catch (e) {}
+  let qm = ''; try { qm = new URLSearchParams(location.search).get('missao') || ''; } catch (e) {}
+  if (qm && KEY_NOMES[normKey(qm)] && tryKey(qm, true)) return;
   if (!saved || !tryKey(saved, true)) showGate();
 }, 0);
 
@@ -3993,6 +4014,63 @@ function finishRecording() {
   $('recMsg').textContent = '';
   $('ovRec').hidden = false;
 }
+/* ---------- QR code da missão de cada formando ---------- */
+const SITE_URL = 'https://samuelucianogomes-glitch.github.io/colo-de-deus/';
+let qrLib = null, qrBlob = null, qrName = '';
+function loadQrLib() {
+  if (window.QRCode) return Promise.resolve();
+  if (qrLib) return qrLib;
+  qrLib = new Promise((ok, fail) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
+    sc.onload = ok; sc.onerror = () => { qrLib = null; fail(); };
+    document.head.appendChild(sc);
+  });
+  return qrLib;
+}
+async function showQr(id) {
+  const p = PEOPLE.find(x => x.id === id); if (!p) return;
+  const url = SITE_URL + '?missao=' + id;
+  $('qrTitle').textContent = 'Missão de ' + p.nome; $('qrLink').textContent = url; $('qrMsg').textContent = 'Gerando…';
+  $('qrImg').removeAttribute('src'); $('ovQr').hidden = false;
+  try { await loadQrLib(); } catch (e) { $('qrMsg').textContent = 'Não consegui carregar o gerador de QR. Confira a internet e tente de novo.'; return; }
+  const box = document.createElement('div');
+  new window.QRCode(box, { text: url, width: 520, height: 520, colorDark: '#0b0a2e', colorLight: '#ffffff', correctLevel: window.QRCode.CorrectLevel.H });
+  const qc = box.querySelector('canvas');
+  // cartão para imprimir ou mandar: título, nome, QR e a marca
+  const c = document.createElement('canvas'); c.width = 720; c.height = 1000;
+  const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, 1000); g.addColorStop(0, '#0b0a2e'); g.addColorStop(1, '#1d1356');
+  x.fillStyle = g; x.fillRect(0, 0, 720, 1000);
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = '800 54px Orbitron, sans-serif'; const w1 = x.measureText('COLO DE ').width, w2 = x.measureText('DEUS').width;
+  x.textAlign = 'left'; x.fillStyle = '#fff'; x.fillText('COLO DE ', 360 - (w1 + w2) / 2, 90); x.fillStyle = CY; x.fillText('DEUS', 360 - (w1 + w2) / 2 + w1, 90);
+  x.textAlign = 'center'; x.font = '600 22px Orbitron, sans-serif'; x.fillStyle = MG; x.fillText('GERAÇÃO ATÔMIKA', 360, 140);
+  x.font = '800 40px Nunito, sans-serif'; x.fillStyle = '#fff'; x.fillText('Missão de ' + p.nome, 360, 210);
+  x.fillStyle = '#fff'; x.beginPath(); x.roundRect(80, 260, 560, 560, 28); x.fill();
+  if (qc) x.drawImage(qc, 100, 280, 520, 520);
+  x.fillStyle = '#0b0a2e'; x.beginPath(); x.roundRect(310, 490, 100, 100, 18); x.fill();
+  x.fillStyle = GOLD; x.fillRect(354, 506, 12, 68); x.fillRect(336, 524, 48, 12);
+  x.font = '700 26px Nunito, sans-serif'; x.fillStyle = '#dfe2ff'; x.fillText('Aponte a câmera do celular', 360, 870);
+  x.font = '400 34px "Kaushan Script", cursive'; x.fillStyle = '#f6a33b'; x.fillText('Rumo ao Ano 02', 360, 930);
+  $('qrImg').src = c.toDataURL('image/png');
+  qrName = 'qr-missao-' + id + '.png';
+  qrBlob = await new Promise(r => c.toBlob(r, 'image/png'));
+  $('qrMsg').textContent = '';
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.qrbtn'); if (b) { e.preventDefault(); e.stopPropagation(); showQr(b.dataset.qr); } }, true);
+$('qrClose').addEventListener('click', () => { $('ovQr').hidden = true; });
+$('qrSave').addEventListener('click', async () => {
+  if (!qrBlob) return;
+  const dl = await getDownloads();
+  if (dl) { try { await dl.save({ filename: qrName, data: qrBlob }); $('qrMsg').textContent = 'QR salvo: ' + qrName; } catch (er) { $('qrMsg').textContent = 'Download cancelado. Você pode tentar de novo.'; } }
+  else {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(qrBlob); a.download = qrName;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    $('qrMsg').textContent = 'QR salvo: ' + qrName;
+  }
+});
+
 $('btnRecReal').addEventListener('click', () => startRecording('real'));
 $('btnRecFake').addEventListener('click', () => startRecording('fake'));
 $('btnCancelRec').addEventListener('click', () => stopRecording(true));
