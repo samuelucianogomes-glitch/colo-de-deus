@@ -179,7 +179,7 @@ body.solo .only-solo{display:block}
         <p id="introInfo"></p>
         <p>Atravesse o espaço, colete os átomos e reviva cada passo do caminho. No fim, uma surpresa.</p>
         <button class="btn" id="btnStart">Começar missão</button>
-        <p class="small only-solo">No computador: ← → andam e espaço pula. No celular: use os botões na tela.</p>
+        <p class="small only-solo">No computador: ← → andam, espaço pula (de novo no ar: salto duplo), ↓ abaixa e ↑ sobe escadas. No celular: use os botões na tela.</p>
       </div>
     </div>
 
@@ -241,7 +241,11 @@ body.solo .only-solo{display:block}
       <button class="tbtn" data-k="left" aria-label="Andar para a esquerda">◀</button>
       <button class="tbtn" data-k="right" aria-label="Andar para a direita">▶</button>
     </div>
-    <button class="tbtn jump" data-k="jump">PULAR</button>
+    <div class="grp">
+      <button class="tbtn" data-k="down" aria-label="Abaixar">▼</button>
+      <button class="tbtn" data-k="up" aria-label="Subir a escada">▲</button>
+      <button class="tbtn jump" data-k="jump">PULAR</button>
+    </div>
   </div>
 
   <h2 class="sec-title" id="crewTitle">Tripulação</h2>
@@ -982,6 +986,8 @@ let zones = [], curZone = 0, zoneBanner = 0, zoneBannerMax = 170;
 let tiles, COLS, markers, coinsDef, signs, respawnX, pitA, pitB, portalC, finishX;
 let enemiesDef = [], rocketsDef = [], regraDef = [], meteorsDef = [], trapA = 0, trapB = 0;
 let saintsDef = [], saintBan = null, colBioma = [];
+let mplatsDef = [], mplats = [], mpits = [], dgaps = [], cps = [], jumpEdge = false, convo = null, hintsShown = {}, lastDeathX = 0;
+const DESAFIO = [null, 'plataformas', 'escada', 'caverna', 'duplo', 'plataformas'];
 const EW = 26, EH = 28;
 function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
@@ -990,6 +996,7 @@ function buildLevel(p) {
   const R = (a, b) => a + Math.floor(rng() * (b - a + 1));
   tiles = [...Array(ROWS)].map(() => Array(MAXC).fill('.'));
   markers = []; coinsDef = []; signs = []; enemiesDef = []; rocketsDef = []; regraDef = []; meteorsDef = []; saintsDef = [];
+  mplatsDef = []; mpits = []; dgaps = []; cps = [];
   const ground = (a, b) => { for (let c = a; c <= b; c++) { tiles[9][c] = '#'; tiles[10][c] = '#'; } };
   const col = (c, h) => { for (let i = 0; i < h; i++) tiles[8 - i][c] = 'B'; };
   const coin = (c, r) => coinsDef.push({ x: c * T + 16, y: r * T + 16 });
@@ -1020,6 +1027,29 @@ function buildLevel(p) {
     markers.push({ x: (x + L - 3) * T + 16, item, n: ++n, total, seen: false });
     enemiesDef.push({ tipo: ZONA_VILAO[zi], a: (x + 5) * T, b: (x + L - 4) * T - EW, x: (x + L - 5) * T, dir: -1 });
     x += L;
+    // desafio no fim do trecho: plataformas que andam, escada, caverna (abaixar) ou salto duplo
+    const ds = last ? null : DESAFIO[zi];
+    if (ds) cps.push((x - 2) * T);
+    if (ds === 'plataformas') {
+      const a = x, E = a * T;
+      mpits.push({ a: E, b: E + 8 * T });
+      mplatsDef.push({ x0: E + 10, x1: E + 100, y: 9 * T, w: 64, sp: 0.024, ph: zi * 1.7 });
+      mplatsDef.push({ x0: E + 124, x1: E + 186, y: 9 * T - 40, w: 64, sp: 0.031, ph: zi * 2.3 + 1 });
+      coin(a + 2, 6); coin(a + 5, 4);
+      ground(a + 8, a + 10); x = a + 11;
+    } else if (ds === 'escada') {
+      ground(x, x + 11);
+      for (let r = 4; r <= 8; r++) { tiles[r][x + 4] = 'H'; for (let c = x + 5; c <= x + 7; c++) tiles[r][c] = 'W'; }
+      coin(x + 6, 3); x += 12;
+    } else if (ds === 'caverna') {
+      ground(x, x + 10);
+      for (let r = 0; r <= 7; r++) for (let c = x + 4; c <= x + 6; c++) tiles[r][c] = 'R';
+      coin(x + 5, 8); x += 11;
+    } else if (ds === 'duplo') {
+      ground(x, x + 2); const a = x + 3; dgaps.push(a * T);
+      coin(a + 0.5, 6); coin(a + 1.5, 4); coin(a + 2.5, 6);
+      ground(a + 4, a + 6); x = a + 7;
+    }
   };
   const groundCols = (a, b) => { const out = []; for (let c = a; c <= b; c++) if (tiles[9][c] === '#' && tiles[8][c] === '.') out.push(c); return out; };
   const spread = (cols, k) => [...Array(k)].map((_, i) => cols[Math.round(i * (cols.length - 1) / (k - 1))]);
@@ -1057,14 +1087,14 @@ function solidAt(tx, ty) {
   if (tx < 0 || tx >= COLS) return true;
   if (ty < 0 || ty >= ROWS) return false;
   const ch = tiles[ty][tx];
-  if (ch === '#' || ch === 'B') return true;
+  if (ch === '#' || ch === 'B' || ch === 'W' || ch === 'R') return true;
   if (ch === 'C') return !(crumble[tx] && crumble[tx].falling);
   if (ch === 'K') return !(trap && trap.falling);
   return false;
 }
 
 /* ---------- Estado ---------- */
-const P = { x: 64, y: 0, vx: 0, vy: 0, w: 22, h: 46, onGround: true, face: 1, anim: 0, scale: 1 };
+const P = { x: 64, y: 0, vx: 0, vy: 0, w: 22, h: 46, onGround: true, face: 1, anim: 0, scale: 1, crouch: false, climb: false, dbl: false, plat: null };
 let state = 'intro', attempt = 1, camX = 0, tick = 0, stateT = 0, banner = 0, coinCount = 0;
 let particles = [], autoTimer = null, pitFallen = false, storyDur = 0, skipStory = false, lastFallInPit = false;
 let shots = [], trap = null, lastFallInTrap = false, lastDeath = null, medoFlash = 0, slowed = false;
@@ -1073,12 +1103,13 @@ let enemies = [], rockets = [], regra = [], popups = [], invuln = 0, storyItem =
 const DUR = { clear: 210, title: 150, fell: 240, gameover: 330, won: 200, launch: 175, land: 290 };
 let enc = null;
 const ups = () => 1;
-const keys = { left: false, right: false, jump: false };
+const keys = { left: false, right: false, jump: false, up: false, down: false };
 const isAuto = () => !!rec || $('modeAuto').checked;
 const person = () => PEOPLE[cur];
 
-function placeAt(x) { P.x = x; P.y = 9 * T - P.h; P.vx = 0; P.vy = 0; P.onGround = true; P.face = 1; P.scale = 1; }
-const resetEnemies = () => { enemies = enemiesDef.map(e => ({ ...e, alive: true, cd: 60, hy: 0, hv: 0, charge: 0, vx: 0, pull: false })); invuln = 0; shots = []; trap = null; medoFlash = 0; slowed = false; };
+function placeAt(x) { P.h = 46; P.crouch = P.climb = P.dbl = false; P.plat = null; P.x = x; P.y = 9 * T - P.h; P.vx = 0; P.vy = 0; P.onGround = true; P.face = 1; P.scale = 1; }
+const resetEnemies = () => { enemies = enemiesDef.map(e => ({ ...e, alive: true, cd: 60, hy: 0, hv: 0, charge: 0, vx: 0, pull: false, hp: e.tipo === 'diabo' || e.tipo === 'ira' ? 2 : 1, hurt: 0, shotN: 0 })); invuln = 0;
+  mplats = mplatsDef.map(m => ({ ...m, x: m.x0, dx: 0 })); shots = []; trap = null; medoFlash = 0; slowed = false; };
 const trapArmed = () => pitFallen && ((rec && rec.kind === 'fake') || travado());
 const mPhase = m => (tick + m.ph) % 200;
 const meteorY = ph => { const k = (ph - 160) / 20; return -30 + (9 * T + 20) * k * k; };
@@ -1096,7 +1127,7 @@ function selectPerson(i) {
   buildLevel(p);
   coins = coinsDef.map(c => ({ ...c, got: false })); coinCount = 0;
   resetEnemies(); resetJourney(); popups = [];
-  crumble = {}; pitFallen = false; particles = []; saintBan = null; enc = null;
+  crumble = {}; pitFallen = false; particles = []; saintBan = null; enc = null; hintsShown = {}; convo = null;
   placeAt(64); camX = 0; attempt = 1;
   state = 'intro';
   $('introName').textContent = p.nome;
@@ -1122,7 +1153,9 @@ function startAttempt(n) {
   else {
     // derrubado por vilão ou obstáculo: recomeça no portal da fase atual
     const z = zones[curZone];
-    placeAt(curZone && z ? z.px : 64);
+    let px0 = curZone && z ? z.px : 64;
+    for (const c of cps) if (c > px0 && c < lastDeathX) px0 = c;
+    placeAt(px0);
   }
   const fake = rec && rec.kind === 'fake';
   $('libBox').hidden = true;
@@ -1168,6 +1201,62 @@ function autoWait() {
   return false;
 }
 
+const mpPos = (m, ahead) => m.x0 + (m.x1 - m.x0) * (0.5 - 0.5 * Math.cos((tick + ahead) * m.sp + m.ph));
+const flightT = dy => (9.6 + Math.sqrt(Math.max(0, 92.16 + 0.84 * dy))) / 0.42;
+function landsOnPlat(cx, feet) {
+  for (const m of mplats) {
+    if (m === P.plat) continue;
+    const t = flightT(m.y - feet), lx = cx + SPEED * t, px = mpPos(m, t);
+    if (lx > px + 12 && lx < px + m.w - 12) return true;
+  }
+  return false;
+}
+function landsOnGround(cx, feet) {
+  const lx = cx + SPEED * flightT(9 * T - feet);
+  return [-10, 0, 10].every(d => solidAt(Math.floor((lx + d) / T), 9));
+}
+function autoControl() {
+  const o = { dir: autoWait() ? 0 : 1, jump: false, up: false, down: false, edge: false };
+  const cx = P.x + P.w / 2, fx = P.x + P.w, feet = P.y + P.h;
+  if (P.climb) { o.up = true; o.dir = 0; return o; }
+  // escada: chega até ela e sobe
+  if (P.onGround && feet > 5 * T) {
+    const c0 = Math.floor(cx / T), c1 = Math.floor((fx + 30) / T);
+    for (let c = c0; c <= c1; c++) if (tiles[8][c] === 'H') {
+      if (c === c0 && onLadder()) { o.up = true; o.dir = 0; } else o.dir = 1;
+      return o;
+    }
+  }
+  // plataformas que andam: espera a hora certa de pular
+  if (P.plat) {
+    if (landsOnGround(cx, feet) || landsOnPlat(cx, feet)) { o.dir = 1; o.jump = true; } else o.dir = 0;
+    return o;
+  }
+  const pit = mpits.find(p => fx >= p.a - 12 && cx < p.a);
+  if (pit && P.onGround) {
+    if (fx < pit.a - 3) { o.dir = 1; return o; }
+    if (landsOnPlat(cx, feet)) { o.dir = 1; o.jump = true; } else o.dir = 0;
+    return o;
+  }
+  // no ar: salto duplo quando não há chão à frente
+  if (!P.onGround) {
+    if (P.vy > -0.8 && P.vy < 1.2 && canDouble()) {
+      const tf = Math.sqrt(2 * Math.max(1, 9 * T - feet) / G), lx = cx + SPEED * tf;
+      const okG = [7, 8, 9].some(r => solidAt(Math.floor(lx / T), r) || solidAt(Math.floor((lx - 8) / T), r) || solidAt(Math.floor(cx / T), r));
+      const okP = mplats.some(m => { const px = mpPos(m, tf); return lx > px + 4 && lx < px + m.w - 4; });
+      if (!okG && !okP) o.edge = true;
+    }
+    return o;
+  }
+  // caverna ou tiro alto do Diabo: abaixa
+  let roof = false;
+  for (let c = Math.floor(P.x / T); c <= Math.floor((fx + 30) / T); c++) if (tiles[7][c] === 'R') roof = true;
+  for (const sh of shots) if (sh.high && sh.vx < 0) { const d = sh.x - fx; if (d > -30 && d < 90) roof = true; }
+  if (roof) { o.down = true; return o; }
+  o.jump = o.dir ? autopilot() : false;
+  return o;
+}
+
 function autopilot() {
   if (!P.onGround) return false;
   const fx = P.x + P.w;
@@ -1175,7 +1264,7 @@ function autopilot() {
     const d = e.x - fx, target = (SPEED - e.vx) * 42 - 24;
     if ((d <= target + 2 && d > target - 6) || (d > 2 && d < 14)) return true;
   }
-  for (const sh of shots) { const d = sh.x - 6 - fx; if (sh.vx < 0 && d > 10 && d < 60) return true; }
+  for (const sh of shots) { const d = sh.x - 6 - fx; if (!sh.high && sh.vx < 0 && d > 10 && d < 60) return true; }
   const wx = Math.floor((fx + 26) / T);
   if (tiles[8][wx] === 'S') return true;
   if (solidAt(wx, Math.floor((P.y + P.h - 4) / T)) || solidAt(wx, Math.floor((P.y + P.h - 36) / T))) return true;
@@ -1192,7 +1281,7 @@ function triggerTrap() {
 
 function die(kind) {
   if (state !== 'play') return;
-  lastDeath = kind; lastFallInPit = lastFallInTrap = false;
+  lastDeath = kind; lastFallInPit = lastFallInTrap = false; lastDeathX = P.x;
   state = 'falling'; stateT = 0; P.vy = -7; P.onGround = false; sfx.hit();
   for (let i = 0; i < 20; i++) particles.push({ x: P.x + P.w / 2 - camX, y: P.y + P.h / 2, vx: (Math.random() - .5) * 4, vy: -Math.random() * 3, life: 40, col: i % 2 ? '#ff5ad1' : '#ffffff', s: 2 + Math.random() * 2, g: 0.1 });
 }
@@ -1206,18 +1295,31 @@ function triggerCrumble(tx) {
   for (let i = 0; i < 18; i++) particles.push({ x: tx * T + 16 - camX, y: 8 * T + 6, vx: (Math.random() - .5) * 3, vy: -Math.random() * 2.5, life: 50, col: i % 2 ? '#ff9a4a' : '#8a5a7a', s: 2 + Math.random() * 3, g: 0.12 });
 }
 
-function physics(dir, wantJump, controlled) {
-  P.vx = dir * (slowed && P.onGround ? SPEED * 0.5 : SPEED);
-  if (dir) P.face = dir;
-  if (P.onGround) {
-    const ty = Math.floor((P.y + P.h + 1) / T);
-    P.onGround = solidAt(Math.floor(P.x / T), ty) || solidAt(Math.floor((P.x + P.w - 1) / T), ty);
-  }
-  if (wantJump && P.onGround) { P.vy = JUMP; P.onGround = false; sfx.jump(); }
-  if (controlled && !isAuto() && !keys.jump && P.vy < -3.5) P.vy = -3.5;
-  P.vy = Math.min(P.vy + G, 10);
-
-  P.x += P.vx;
+const HS = 46, HC = 28;
+function setCrouch(on) {
+  if (on === P.crouch) return true;
+  if (on) { P.y += HS - HC; P.h = HC; P.crouch = true; return true; }
+  const ny = P.y - (HS - HC), l = Math.floor(P.x / T), r = Math.floor((P.x + P.w - 1) / T);
+  for (let ty = Math.floor(ny / T); ty <= Math.floor((P.y - 1) / T); ty++) for (let tx = l; tx <= r; tx++) if (solidAt(tx, ty)) return false;
+  P.y = ny; P.h = HS; P.crouch = false; return true;
+}
+const ladderAt = (x, y) => { const tx = Math.floor(x / T), ty = Math.floor(y / T); return ty >= 0 && ty < ROWS && tiles[ty][tx] === 'H'; };
+const onLadder = () => { const cx = P.x + P.w / 2; return ladderAt(cx, P.y + P.h - 2) || ladderAt(cx, P.y + 4); };
+function nearLadder() {
+  if (!tiles) return false;
+  const c = Math.floor((P.x + P.w / 2) / T);
+  for (let tx = c - 1; tx <= c + 1; tx++) for (let ty = Math.max(0, Math.floor(P.y / T)); ty <= Math.min(ROWS - 1, Math.floor((P.y + P.h + 2) / T)); ty++) if (tiles[ty][tx] === 'H') return true;
+  return false;
+}
+const topRung = (tx, ty) => ty >= 0 && ty < ROWS && tiles[ty][tx] === 'H' && (ty === 0 || tiles[ty - 1][tx] !== 'H');
+function canDouble() {
+  const cx = P.x + P.w / 2;
+  if (P.dbl || P.climb || trap) return false;
+  if (!pitFallen && cx > pitA - T && cx < pitB + T) return false;   // a ponte da pegadinha sempre derruba
+  if (trapArmed() && cx > trapA - 3 * T && cx < trapB + T) return false;
+  return true;
+}
+function hSolid() {
   const top = Math.floor(P.y / T), bot = Math.floor((P.y + P.h - 1) / T);
   if (P.vx > 0) {
     const tx = Math.floor((P.x + P.w) / T);
@@ -1226,21 +1328,70 @@ function physics(dir, wantJump, controlled) {
     const tx = Math.floor(P.x / T);
     for (let ty = top; ty <= bot; ty++) if (solidAt(tx, ty)) { P.x = (tx + 1) * T; break; }
   }
+}
+function physics(dir, wantJump, controlled, up = false, down = false, edge = false) {
+  const cx0 = P.x + P.w / 2;
+  if (controlled && !P.climb) {
+    const l0 = Math.floor(P.x / T), r0 = Math.floor((P.x + P.w - 1) / T), fty = Math.floor((P.y + P.h + 1) / T);
+    if (down && P.onGround && (topRung(l0, fty) || topRung(r0, fty)) && ladderAt(cx0, P.y + P.h + 4)) { P.climb = true; P.vy = 0; P.y += 4; }
+    else if (up && onLadder()) { if (P.crouch) setCrouch(false); P.climb = true; P.vy = 0; }
+  }
+  if (P.climb) {
+    if (edge && !up) { P.climb = false; P.vy = JUMP * 0.75; P.onGround = false; P.dbl = false; sfx.jump(); }
+    else {
+      P.vx = dir * 1.2; if (dir) P.face = dir;
+      P.vy = up ? -2.2 : down ? 2.2 : 0;
+      P.x += P.vx; hSolid();
+      P.y += P.vy;
+      if (P.vy < 0) { const ty = Math.floor(P.y / T); for (let tx = Math.floor(P.x / T); tx <= Math.floor((P.x + P.w - 1) / T); tx++) if (solidAt(tx, ty)) { P.y = (ty + 1) * T; break; } }
+      const tx = Math.floor((P.x + P.w / 2) / T);
+      let topRow = -1; for (let ty = 0; ty < ROWS; ty++) if (tiles[ty][tx] === 'H') { topRow = ty; break; }
+      if (topRow < 0) P.climb = false;
+      else if (P.y + P.h <= topRow * T) { P.y = topRow * T - P.h; P.climb = false; P.onGround = true; P.vy = 0; }
+      else {
+        const by = Math.floor((P.y + P.h) / T);
+        if (P.vy > 0 && (solidAt(Math.floor(P.x / T), by) || solidAt(Math.floor((P.x + P.w - 1) / T), by))) { P.y = by * T - P.h; P.climb = false; P.onGround = true; P.vy = 0; }
+      }
+      if (P.vy) P.anim++;
+      return;
+    }
+  }
+  if (controlled) { if (down && P.onGround) setCrouch(true); else if (P.crouch && !down) setCrouch(false); }
+  P.vx = dir * (P.crouch ? SPEED * 0.55 : slowed && P.onGround ? SPEED * 0.4 : SPEED);
+  if (dir) P.face = dir;
+  if (P.onGround) {
+    const ty = Math.floor((P.y + P.h + 1) / T), l = Math.floor(P.x / T), r = Math.floor((P.x + P.w - 1) / T);
+    let g = solidAt(l, ty) || solidAt(r, ty) || topRung(l, ty) || topRung(r, ty);
+    if (P.plat) { const m = P.plat; P.x += m.dx; if (P.x + P.w > m.x + 3 && P.x < m.x + m.w - 3) { g = true; P.y = m.y - P.h; } else P.plat = null; }
+    P.onGround = g;
+  }
+  if (wantJump && P.onGround) { if (P.crouch) setCrouch(false); P.vy = JUMP; P.onGround = false; P.plat = null; P.dbl = false; sfx.jump(); }
+  else if (edge && !P.onGround && canDouble()) {
+    P.vy = JUMP * 0.9; P.dbl = true; sfx.jump();
+    for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; particles.push({ x: P.x + P.w / 2 - camX, y: P.y + P.h, vx: Math.cos(a) * 2, vy: Math.sin(a) * 0.8, life: 24, col: i % 2 ? '#4ff0ff' : '#ffffff', s: 2.5, g: 0 }); }
+  }
+  if (controlled && !isAuto() && !keys.jump && !keys.up && P.vy < -3.5) P.vy = -3.5;
+  P.vy = Math.min(P.vy + G, 10);
+
+  P.x += P.vx; hSolid();
+  const prevFeet = P.y + P.h;
   P.y += P.vy;
-  P.onGround = false;
+  P.onGround = false; P.plat = null;
   const l = Math.floor(P.x / T), r = Math.floor((P.x + P.w - 1) / T);
   if (P.vy > 0) {
     const ty = Math.floor((P.y + P.h) / T);
-    for (let tx = l; tx <= r; tx++) if (solidAt(tx, ty)) {
+    for (let tx = l; tx <= r; tx++) if (solidAt(tx, ty) || (topRung(tx, ty) && prevFeet <= ty * T + 1 && !(controlled && down))) {
       P.y = ty * T - P.h; P.vy = 0; P.onGround = true;
       if (!pitFallen && ty < ROWS && tiles[ty][tx] === 'C') triggerCrumble(tx);
       if (ty < ROWS && tiles[ty][tx] === 'K' && !trap && trapArmed()) triggerTrap();
       break;
     }
+    if (!P.onGround) for (const m of mplats) if (P.x + P.w > m.x + 3 && P.x < m.x + m.w - 3 && prevFeet <= m.y + 1 && P.y + P.h >= m.y) { P.y = m.y - P.h; P.vy = 0; P.onGround = true; P.plat = m; break; }
   } else if (P.vy < 0) {
     const ty = Math.floor(P.y / T);
     for (let tx = l; tx <= r; tx++) if (solidAt(tx, ty)) { P.y = (ty + 1) * T; P.vy = 0; break; }
   }
+  if (P.onGround) P.dbl = false;
   if (P.onGround && P.vx) P.anim++;
 }
 
@@ -1431,6 +1582,53 @@ function drawEncounterFront() {
   if (e.step === 'light') { ctx.fillStyle = `rgba(255,250,235,${Math.min(1, e.t / 50)})`; ctx.fillRect(0, 0, W, H); }
 }
 
+function startConvo() {
+  const p = person(), nome = p.nome.split(' ')[0], auto = isAuto();
+  const toque = !matchMedia('(hover:hover) and (pointer:fine)').matches;
+  const lines = [
+    'Oi, ' + nome + '! Eu sou você nesta missão. Antes de partir, deixa eu te contar umas coisas sobre o caminho.',
+    'A vida espiritual é uma jornada: tem mar, montanha, deserto e campos floridos. Tem dias de sol e noites escuras.',
+    'No caminho aparecem vilões: o mundo, a carne, o diabo, a preguiça, o medo e a ira. Eles não brincam: é preciso enfrentá-los.',
+    'Você vai cair, e tudo bem. Quem caminha também tropeça. O que importa é levantar e seguir.',
+    'E guarde isto: às vezes "reprovar" uma etapa não é retroceder. Pode ser o tempo de Deus amadurecendo o seu coração.',
+    'Vamos juntos? A missão começa agora!'
+  ];
+  if (!auto) lines.splice(5, 0, toque
+    ? 'Nos botões: ◀ ▶ andam, PULAR pula (aperte de novo no ar para o salto duplo), ▼ abaixa e ▲ sobe escadas.'
+    : 'No teclado: ← → andam, espaço pula (aperte de novo no ar para o salto duplo), ↓ abaixa e ↑ sobe escadas.');
+  convo = { lines, i: 0, t: 0 };
+  ovIntro.hidden = true; $('touch').hidden = true;
+  placeAt(64); camX = 0; P.face = 1;
+  state = 'conversa'; stateT = 0; skipStory = false;
+}
+function updateConvo() {
+  const c = convo; c.t++;
+  const L = c.lines[c.i], dur = isAuto() ? 70 + L.length * 2.2 : 150 + L.length * 2.8;
+  if (c.t > dur || (skipStory && c.t > 15)) {
+    skipStory = false; c.i++; c.t = 0;
+    if (c.i >= c.lines.length) { convo = null; startAttempt(1); }
+  }
+}
+function drawConvo() {
+  const c = convo; if (!c) return;
+  const txt = c.lines[c.i], bw = Math.min(W - 40, 560), bx = (W - bw) / 2, by = 70, tw = bw - 92;
+  ctx.font = '700 15px Nunito, sans-serif';
+  const ls = wrapLines(txt, tw), bh = Math.max(66, 38 + ls.length * 20 + 14), px = P.x + P.w / 2 - camX;
+  ctx.save(); ctx.globalAlpha = Math.min(1, c.t / 10);
+  ctx.fillStyle = 'rgba(8,8,34,.92)'; ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 14); ctx.fill();
+  const sx = Math.max(bx + 30, Math.min(bx + bw - 30, px));
+  ctx.beginPath(); ctx.moveTo(sx - 9, by + bh - 1); ctx.lineTo(sx + 9, by + bh - 1); ctx.lineTo(sx, by + bh + 13); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = person().cor; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 14); ctx.stroke();
+  ctx.save(); ctx.translate(bx + 36, by + bh / 2); drawHelmet(18); ctx.restore();
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.font = '800 11px Orbitron, sans-serif'; ctx.fillStyle = person().cor; ctx.fillText(person().nome.toUpperCase() + ' · ASTRONAUTA', bx + 70, by + 18);
+  ctx.font = '700 15px Nunito, sans-serif'; ctx.fillStyle = '#eef0ff';
+  ls.forEach((l, k) => ctx.fillText(l, bx + 70, by + 40 + k * 20));
+  ctx.font = '600 10px Nunito, sans-serif'; ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(158,163,216,.85)';
+  ctx.fillText((c.i + 1) + '/' + c.lines.length + (rec ? '' : ' · toque para seguir'), bx + bw - 12, by + bh - 10);
+  ctx.restore();
+}
+
 function showWon() {
   state = 'won'; stateT = 0;
   if (rec) return;
@@ -1451,13 +1649,28 @@ function update() {
   if (rec && state === 'play' && rec.hold > 0) rec.hold--;
   for (const k in crumble) { const c = crumble[k]; c.vy += 0.25; c.dy += c.vy; }
   if (trap) { trap.vy += 0.25; trap.dy += trap.vy; }
+  for (const m of mplats) { const nx = mpPos(m, 0); m.dx = nx - m.x; m.x = nx; }
   if (medoFlash > 0) medoFlash--;
 
   if (state === 'play') {
     let dir = 0, jump = false;
-    if (isAuto()) { dir = autoWait() ? 0 : 1; jump = dir ? autopilot() : false; }
-    else { dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0); jump = keys.jump; }
-    physics(dir, jump, true);
+    let up = false, down = false, edge = false;
+    if (isAuto()) { const a = autoControl(); dir = a.dir; jump = a.jump; up = a.up; down = a.down; edge = a.edge; jumpEdge = false; }
+    else {
+      dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0); up = keys.up; down = keys.down;
+      jump = keys.jump || (keys.up && !nearLadder()); edge = jumpEdge; jumpEdge = false;
+    }
+    physics(dir, jump, true, up, down, edge);
+    if (!isAuto()) {
+      // dicas na primeira vez que aparece cada desafio
+      const c = Math.floor((P.x + P.w / 2) / T);
+      const near = k => { for (let tx = c; tx <= c + 5; tx++) for (let ty = 0; ty < ROWS; ty++) if (tiles[ty][tx] === k) return true; return false; };
+      const hint = (k, t) => { if (!hintsShown[k]) { hintsShown[k] = true; popups.push({ x: P.x + P.w / 2 + 40, y: P.y - 26, text: t, col: CY, life: 220 }); } };
+      if (near('H')) hint('H', '▲ SUBA A ESCADA');
+      if (near('R')) hint('R', '▼ ABAIXE PARA PASSAR');
+      if (mpits.some(p => p.a - P.x > 0 && p.a - P.x < 150)) hint('M', 'PULE NAS PLATAFORMAS');
+      if (dgaps.some(g => g - P.x > 0 && g - P.x < 150)) hint('D', 'PULE 2× NO AR: SALTO DUPLO');
+    }
     for (const c of coins) if (!c.got && Math.abs(P.x + P.w / 2 - c.x) < 18 && Math.abs(P.y + P.h / 2 - c.y) < 30) { c.got = true; coinCount++; sfx.coin(); }
     const cx = P.x + P.w / 2;
     // vilões: cada um tenta algo diferente; encostar neles derruba
@@ -1469,44 +1682,48 @@ function update() {
       if (!e.alive || state !== 'play') continue;
       const ecx = e.x + EW / 2, dx = cx - ecx, near = Math.abs(dx);
       if (e.cd > 0) e.cd--;
-      let v = e.dir * 0.55;
+      let v = e.dir * 0.8;
+      if (e.hurt > 0) e.hurt--;
       e.pull = false;
       if (e.tipo === 'mundo') {
         // puxa o formando para perto com as distrações
-        if (near < 150 && near > 16 && P.onGround) {
+        if (near < 190 && near > 16 && P.onGround) {
           e.pull = true;
-          const d = dx > 0 ? -0.6 : 0.6, nx = P.x + d, ty = Math.floor((P.y + P.h - 4) / T);
+          const d = dx > 0 ? -0.9 : 0.9, nx = P.x + d, ty = Math.floor((P.y + P.h - 4) / T);
           if (!solidAt(Math.floor((d > 0 ? nx + P.w : nx) / T), ty)) P.x = nx;
         }
       } else if (e.tipo === 'medo') {
         // some e aparece de repente na frente
-        if (!e.cd && near < 170 && near > 60 && P.onGround) {
-          const nx = Math.max(e.a, Math.min(e.b, cx + 95 * P.face - EW / 2));
+        if (!e.cd && near < 200 && near > 60 && P.onGround) {
+          const nx = Math.max(e.a, Math.min(e.b, cx + 80 * P.face - EW / 2));
           if (Math.abs(nx - e.x) > 24) {
             puff(ecx, '#6b5bd6'); e.x = nx; puff(nx + EW / 2, '#a98bff');
             e.dir = cx < e.x ? -1 : 1; medoFlash = 22; sfx.crack();
             popups.push({ x: nx + EW / 2, y: 9 * T - 74, text: 'BU!', col: '#a98bff', life: 60 });
           }
-          e.cd = 220;
+          e.cd = 140;
         }
       } else if (e.tipo === 'carne') {
         // dá pulos quando o formando chega perto
-        if (!e.hy && !e.hv && !e.cd && near < 120) { e.hv = -5.4; e.cd = 80; }
+        if (!e.hy && !e.hv && !e.cd && near < 150) { e.hv = -6.6; e.cd = 55; }
+        if (near < 150) v = (dx > 0 ? 1 : -1) * 1.2;
       } else if (e.tipo === 'preguica') {
         // perto dela tudo fica pesado
-        if (near < 110) slowed = true;
+        if (near < 160) slowed = true;
       } else if (e.tipo === 'diabo') {
         // atira bolas de fogo pelo chão, na direção de quem vem chegando
         if (!e.cd && dx < -50 && dx > -300) {
           e.dir = dx > 0 ? 1 : -1;
-          shots.push({ x: ecx + e.dir * 14, y: 9 * T - 16, vx: e.dir * 2.4, life: 240 });
-          e.cd = 130; sfx.hit();
+          // alterna tiro baixo (pular) e tiro alto (abaixar)
+          const high = (e.shotN++ % 2) === 1;
+          shots.push({ x: ecx + e.dir * 14, y: high ? 9 * T - 38 : 9 * T - 16, vx: e.dir * 3.1, life: 240, high });
+          e.cd = 85; sfx.hit();
         }
       } else if (e.tipo === 'ira') {
         // avança com tudo para cima do formando
-        if (e.charge > 0) { e.charge--; v = e.dir * 2.6; if (tick % 3 === 0) puff(ecx - e.dir * 12, '#d9dbe8'); }
-        else if (!e.cd && near < 190 && near > 40) {
-          e.charge = 45; e.cd = 160; e.dir = dx > 0 ? 1 : -1; v = 0;
+        if (e.charge > 0) { e.charge--; v = e.dir * 3.4; if (tick % 3 === 0) puff(ecx - e.dir * 12, '#d9dbe8'); }
+        else if (!e.cd && near < 240 && near > 40) {
+          e.charge = 45; e.cd = 100; e.dir = dx > 0 ? 1 : -1; v = 0;
           popups.push({ x: ecx, y: 9 * T - 74, text: 'GRRR!', col: '#ff7a3a', life: 50 });
         }
       }
@@ -1517,10 +1734,13 @@ function update() {
       const m = P.vy > 0 ? 10 : 0;
       if (P.x < e.x + EW + m && P.x + P.w > e.x - m && P.y < ey + EH && P.y + P.h > ey) {
         if (P.vy > 0 && P.y + P.h - P.vy <= ey + 8) {
-          e.alive = false; P.vy = -6.5; P.onGround = false; sfx.stomp();
+          P.vy = -6.5; P.onGround = false; P.dbl = false; sfx.stomp();
+          if (e.hp > 1) { e.hp--; e.hurt = 45; popups.push({ x: e.x + EW / 2, y: ey - 18, text: 'MAIS UMA!', col: '#ff9a4a', life: 60 }); continue; }
+          e.alive = false;
           popups.push({ x: e.x + EW / 2, y: ey - 18, text: VILOES[e.tipo].vnome + ' ' + VILOES[e.tipo].venc, col: GOLD, life: 90 });
           for (let i = 0; i < 24; i++) particles.push({ x: e.x + EW / 2 - camX, y: ey + 14, vx: (Math.random() - .5) * 4, vy: -Math.random() * 3, life: 40, col: i % 2 ? VILOES[e.tipo].cor : '#ffffff', s: 2 + Math.random() * 2, g: 0.1 });
-        } else if (isAuto()) knock();
+        } else if (e.hurt > 0) { /* atordoado */ }
+        else if (isAuto()) knock();
         else die(e.tipo);
       }
     }
@@ -1561,7 +1781,7 @@ function update() {
     if (state === 'play' && zk > curZone) { state = 'warpin'; stateT = 0; nextZone = zk; warpX = zones[zk].px; sfx.warp(); }
     if (state === 'play') for (const m of markers) if (!m.seen && P.onGround && cx >= m.x) { m.seen = true; openStory(m.item, m.n + ' de ' + m.total + (m.item.label ? ' · ' + m.item.label : '')); break; }
     if (state === 'play' && P.y > H) {
-      lastFallInPit = cx > pitA && cx < pitB;
+      lastFallInPit = cx > pitA && cx < pitB; lastDeathX = P.x;
       lastFallInTrap = cx > trapA - 12 && cx < trapB + 12; lastDeath = null;
       if (lastFallInPit) pitFallen = true;
       state = 'falling'; stateT = 0; sfx.fall();
@@ -1572,7 +1792,7 @@ function update() {
       if (trapArmed() && cx > trapA - 110 && cx < trapB) rec.hold = Math.max(rec.hold, 2);
       if (cx > finishX - 90) rec.hold = Math.max(rec.hold, 2);
     }
-    if (state === 'play' && cx >= finishX) { state = 'winning'; stateT = 0; sfx.warp(); }
+    if (state === 'play' && cx >= finishX) { setCrouch(false); P.climb = false; state = 'winning'; stateT = 0; sfx.warp(); }
   } else if (state === 'story') {
     if (stateT > storyDur || skipStory) closeStory();
   } else if (state === 'warpin') {
@@ -1628,6 +1848,8 @@ function update() {
     if (stateT > 200) P.scale = Math.min(1, P.scale + 0.05);
     if (stateT > 215 && tick % 18 === 0) burst(60 + Math.random() * (W - 120), 30 + Math.random() * 90);
     if (stateT > DUR.land) startEncounter();
+  } else if (state === 'conversa') {
+    updateConvo();
   } else if (state === 'encounter') {
     updateEncounter();
   } else if (state === 'won') {
@@ -2255,6 +2477,25 @@ function drawTile(ch, tx, ty, x, y) {
     const dy = trap ? trap.dy : 0;
     if (dy > H) return;
     ctx.save(); ctx.translate(0, dy); drawGround(tx, ty, x, y, ty === 9); ctx.restore();
+  } else if (ch === 'H') {
+    ctx.strokeStyle = '#c8955b'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(x + 6, y); ctx.lineTo(x + 6, y + T); ctx.moveTo(x + 26, y); ctx.lineTo(x + 26, y + T); ctx.stroke();
+    ctx.lineWidth = 2.5; ctx.beginPath(); for (let k = 0; k < 3; k++) { ctx.moveTo(x + 6, y + 5 + k * 11); ctx.lineTo(x + 26, y + 5 + k * 11); } ctx.stroke();
+  } else if (ch === 'W') {
+    const top = ty === 0 || tiles[ty - 1][tx] !== 'W';
+    ctx.fillStyle = '#5a6278'; ctx.fillRect(x, y, T, T);
+    ctx.fillStyle = '#4a5066'; ctx.fillRect(x + (ty % 2 ? 0 : 16), y + 2, 15, 13); ctx.fillRect(x + (ty % 2 ? 16 : 0), y + 17, 15, 13);
+    ctx.strokeStyle = 'rgba(20,20,40,.35)'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, T - 1, T - 1);
+    if (top) { ctx.fillStyle = '#f4f8ff'; ctx.fillRect(x, y, T, 5); ctx.beginPath(); ctx.ellipse(x + 10 + (tx % 2) * 10, y + 5, 7, 3, 0, 0, Math.PI); ctx.fill(); }
+  } else if (ch === 'R') {
+    const bottom = ty === ROWS - 1 || tiles[ty + 1][tx] !== 'R';
+    ctx.fillStyle = '#8a5a34'; ctx.fillRect(x, y, T, T);
+    ctx.fillStyle = '#74492a';
+    for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.arc(x + 5 + rnd(tx * 5 + ty + k) * 22, y + 5 + rnd(tx + ty * 7 + k) * 22, 2.5 + k, 0, Math.PI * 2); ctx.fill(); }
+    if (bottom) {
+      ctx.fillStyle = '#5e3a20'; ctx.fillRect(x, y + T - 5, T, 5);
+      for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(x + 3 + k * 10, y + T); ctx.lineTo(x + 7 + k * 10, y + T + 4); ctx.lineTo(x + 11 + k * 10, y + T); ctx.fill(); }
+    }
   } else if (ch === 'S') {
     // cristais pontudos
     const b = y + T;
@@ -2532,12 +2773,33 @@ function drawShot(sh) {
   ctx.fillStyle = gl; ctx.fillRect(x - 16, y - 16, 32, 32);
   for (let k = 1; k <= 3; k++) { ctx.globalAlpha = 0.5 - k * 0.12; ctx.fillStyle = '#ff3b5c'; ctx.beginPath(); ctx.arc(x - sh.vx * k * 3, y, 6 - k, 0, Math.PI * 2); ctx.fill(); }
   ctx.globalAlpha = 1;
-  ctx.fillStyle = '#ff3b5c'; ctx.beginPath(); ctx.arc(x, y, 6.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = sh.high ? '#b59cff' : '#ff3b5c'; ctx.beginPath(); ctx.arc(x, y, 6.5, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#ffd56e'; ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.fill();
+}
+
+function drawMPlat(m) {
+  const x = m.x - camX, y = m.y;
+  if (x < -80 || x > W + 80) return;
+  const mar = colBioma[Math.floor(m.x / T)] === 'mar';
+  const gl = ctx.createRadialGradient(x + m.w / 2, y + 12, 2, x + m.w / 2, y + 12, 40);
+  gl.addColorStop(0, mar ? 'rgba(160,230,255,.35)' : 'rgba(255,90,209,.35)'); gl.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = gl; ctx.fillRect(x - 10, y - 10, m.w + 20, 50);
+  if (mar) {
+    ctx.fillStyle = '#8a5a3a'; ctx.beginPath(); ctx.roundRect(x, y, m.w, 12, 4); ctx.fill();
+    ctx.fillStyle = '#6b4a32'; for (let k = 1; k < 4; k++) ctx.fillRect(x + k * 16, y + 1, 2, 10);
+    ctx.fillStyle = '#e0b07a'; ctx.fillRect(x + 2, y, m.w - 4, 3);
+    ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1.2; ctx.beginPath();
+    for (let k = 0; k <= m.w; k += 6) { const yy = y + 15 + Math.sin(k / 5 + tick * 0.2) * 1.5; k ? ctx.lineTo(x + k, yy) : ctx.moveTo(x + k, yy); } ctx.stroke();
+  } else {
+    ctx.fillStyle = '#3a3f74'; ctx.beginPath(); ctx.roundRect(x, y, m.w, 12, 5); ctx.fill();
+    ctx.fillStyle = '#b59cff'; ctx.fillRect(x + 3, y, m.w - 6, 3);
+    ctx.fillStyle = '#ff9a4a'; for (const k of [12, m.w - 16]) { ctx.beginPath(); ctx.moveTo(x + k, y + 12); ctx.lineTo(x + k + 2, y + 18 + Math.random() * 5); ctx.lineTo(x + k + 4, y + 12); ctx.fill(); }
+  }
 }
 
 function drawEnemy(e) {
   if (!e.alive) return;
+  if (e.hurt > 0 && Math.floor(e.hurt / 4) % 2) return;
   const x = e.x + EW / 2 - camX, y = 9 * T + e.hy;
   if (x < -60 || x > W + 60) return;
   if (e.pull) {
@@ -2621,10 +2883,11 @@ function drawPlayer() {
   const cx = P.x + P.w / 2 - camX, by = P.y + P.h;
   const air = !P.onGround, f = P.face;
   const ph = (!air && P.vx) ? Math.sin(P.anim * 0.28) : 0;
-  const arms = state === 'falling' || state === 'winning' || state === 'won' || state === 'landing' || (state === 'encounter' && enc && enc.offered) || state === 'warpin' || state === 'warpout';
+  const arms = P.climb || (state === 'conversa' && Math.floor(tick / 25) % 2 === 0) || state === 'falling' || state === 'winning' || state === 'won' || state === 'landing' || (state === 'encounter' && enc && enc.offered) || state === 'warpin' || state === 'warpout';
   ctx.save(); ctx.translate(cx, by); ctx.scale(P.scale, P.scale);
   if (invuln > 0 && Math.floor(invuln / 5) % 2) ctx.globalAlpha = 0.4;
   if (state === 'winning' || state === 'warpin' || state === 'warpout') ctx.rotate((1 - P.scale) * 6);
+  if (P.crouch) ctx.scale(1.12, HC / HS);
   // mochila
   ctx.fillStyle = '#9aa0c8'; ctx.beginPath(); ctx.roundRect(-f * 10 - 5, -24, 10, 15, 3); ctx.fill();
   // pernas
@@ -2938,6 +3201,7 @@ function render() {
     const ch = tiles[ty][tx];
     if (ch !== '.') drawTile(ch, tx, ty, tx * T - camX, ty * T);
   }
+  mplats.forEach(drawMPlat);
   rockets.forEach(drawRocket);
   coins.forEach(c => { if (!c.got) drawAtom(c); });
   regra.forEach(drawRegraItem);
@@ -2963,7 +3227,8 @@ function render() {
   }
   if (state === 'warpout' && stateT < 14) { ctx.fillStyle = `rgba(255,255,255,${0.7 * (1 - stateT / 14)})`; ctx.fillRect(0, 0, W, H); }
   if (medoFlash > 0) { ctx.fillStyle = `rgba(8,0,24,${0.55 * medoFlash / 22})`; ctx.fillRect(0, 0, W, H); }
-  if (state !== 'intro' && state !== 'title') drawHUD();
+  if (state !== 'intro' && state !== 'title' && state !== 'conversa') drawHUD();
+  if (state === 'conversa') drawConvo();
   if (state === 'phaseclear') drawPhaseClear();
   if (rec) drawRecOverlays();
   else if (state === 'gameover') drawGameOver();
@@ -3110,25 +3375,29 @@ $('libForm').addEventListener('submit', e => {
     $('libBox').hidden = true; unlockAudio(); startAttempt(attempt + 1);
   } else $('libMsg').textContent = v ? 'Código incorreto. Confira com o seu formador.' : 'Digite o código que o seu formador passar.';
 });
-$('btnStart').addEventListener('click', () => { unlockAudio(); startAttempt(1); });
+$('btnStart').addEventListener('click', () => { unlockAudio(); startConvo(); });
 $('btnRetry').addEventListener('click', () => { unlockAudio(); startAttempt(attempt + 1); });
 $('btnAgain').addEventListener('click', () => { unlockAudio(); selectPerson(cur); startAttempt(1); });
 $('btnNext').addEventListener('click', () => { selectPerson((cur + 1) % PEOPLE.length); });
-$('stage').addEventListener('click', e => { if (!rec && (state === 'story' || state === 'phaseclear' || state === 'encounter') && !e.target.closest('button')) skipStory = true; });
+$('stage').addEventListener('click', e => { if (!rec && (state === 'story' || state === 'phaseclear' || state === 'encounter' || state === 'conversa') && !e.target.closest('button')) skipStory = true; });
 document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', () => { $('touch').hidden = isAuto() || !(state === 'play' || state === 'story' || state === 'warpout'); }));
 
-const keyMap = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'jump', ArrowUp: 'jump', KeyW: 'jump' };
+const keyMap = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'jump', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down' };
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT' && e.target.type === 'text') return;
   if (rec) return;
-  if ((state === 'story' || state === 'phaseclear' || state === 'encounter') && (e.code === 'Space' || e.code === 'Enter')) { skipStory = true; e.preventDefault(); return; }
+  if ((state === 'story' || state === 'phaseclear' || state === 'encounter' || state === 'conversa') && (e.code === 'Space' || e.code === 'Enter')) { skipStory = true; e.preventDefault(); return; }
   const k = keyMap[e.code];
-  if (k) { keys[k] = true; if (state === 'play') e.preventDefault(); }
+  if (k) {
+    keys[k] = true;
+    if (!e.repeat && (k === 'jump' || (k === 'up' && !nearLadder()))) jumpEdge = true;
+    if (state === 'play') e.preventDefault();
+  }
 });
 addEventListener('keyup', e => { const k = keyMap[e.code]; if (k) keys[k] = false; });
 document.querySelectorAll('.tbtn').forEach(b => {
   const k = b.dataset.k;
-  const on = e => { e.preventDefault(); if (state === 'story') skipStory = true; keys[k] = true; b.classList.add('on'); };
+  const on = e => { e.preventDefault(); if (state === 'story') skipStory = true; keys[k] = true; if (k === 'jump') jumpEdge = true; b.classList.add('on'); };
   const off = e => { e.preventDefault(); keys[k] = false; b.classList.remove('on'); };
   b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off);
   b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
