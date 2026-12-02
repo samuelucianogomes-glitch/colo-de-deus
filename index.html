@@ -57,7 +57,19 @@ canvas{display:block;width:100%;height:100%}
 .small{font-size:12px!important;color:var(--muted)!important}
 .winphoto{width:clamp(56px,15vw,118px);aspect-ratio:1;border-radius:50%;object-fit:cover;border:5px solid #e9ecf5;box-shadow:0 0 0 4px var(--gold),0 0 40px rgba(255,213,110,.6);background:#1a1d4a;animation:reveal 1s cubic-bezier(.2,1.4,.4,1) .15s both}
 #ovWon .big{animation:fadeup .7s ease-out .7s both}
-#ovWon{background:transparent}
+#ovWon{background:transparent;overflow:auto;padding:max(8px,2vh) 12px}
+#ovWon .card{gap:clamp(2px,1.4vh,12px)}
+#ovWon .winphoto{width:clamp(44px,17vh,118px);border-width:clamp(3px,.8vh,5px)}
+#ovWon .big{font-size:clamp(20px,min(8.5vh,6.6vw),58px);line-height:1.05}
+#ovWon p{font-size:clamp(11px,min(2.8vh,2.1vw),16px)}
+#ovWon .tagline{font-size:clamp(13px,min(3.6vh,2.8vw),22px)}
+#ovWon .cddmark{font-size:clamp(9px,2.2vh,12px)}
+#ovWon .row{gap:8px}
+#ovWon .btn{padding:clamp(5px,1.3vh,12px) clamp(10px,2vw,20px);font-size:clamp(11px,2.6vh,15px);min-height:0}
+@media (max-height:330px){#ovWon .cddmark,#ovWon .tagline{display:none}}
+body.solo #ovWon{position:fixed;inset:0;z-index:5;padding-top:max(56px,7vh);background:radial-gradient(circle at 50% 45%,#f8b44e,#e48a26 75%)}
+body.solo #ovWon::before{content:"02";position:absolute;inset:0;display:grid;place-items:center;font:400 min(70vh,60vw)/1 Georgia,serif;color:rgba(163,135,122,.55);pointer-events:none}
+body.solo #ovWon .card{position:relative}
 #ovWon .big{font-family:'Kaushan Script',cursive;font-weight:400;color:#fff;text-shadow:0 3px 0 rgba(74,58,51,.6),0 0 22px rgba(74,58,51,.45)}
 #ovWon p{color:#fff;text-shadow:0 1px 4px rgba(74,58,51,.9)}
 #ovWon .tagline{font-family:'Kaushan Script',cursive;font-size:clamp(15px,2.8vw,22px);transform:rotate(-4deg)}
@@ -3949,9 +3961,24 @@ setTimeout(() => {
 }, 0);
 
 /* ---------- Controles ---------- */
+let audioPrimed = false, silentEl = null;
 function unlockAudio() {
-  try { if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) { ac = null; }
+  try {
+    if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state !== 'running') ac.resume();
+    if (!audioPrimed) {
+      audioPrimed = true;
+      const b = ac.createBuffer(1, 1, 22050), src = ac.createBufferSource(); src.buffer = b; src.connect(ac.destination); src.start(0);
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+      try {
+        silentEl = new Audio('data:audio/wav;base64,UklGRmQGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YUAGAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA');
+        silentEl.loop = true; silentEl.setAttribute('playsinline', ''); silentEl.play().catch(() => {});
+      } catch (e) {}
+    }
+  } catch (e) { ac = null; }
 }
+for (const ev of ['pointerdown', 'touchend', 'keydown', 'click']) addEventListener(ev, () => unlockAudio(), { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ac && ac.state !== 'running') { try { ac.resume(); } catch (e) {} } });
 /* ---------- Gravação de vídeo ---------- */
 let recBlob = null, recName = '', dlCap;
 const getDownloads = () => dlCap || (dlCap = useCap('downloads'));
