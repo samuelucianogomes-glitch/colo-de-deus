@@ -836,7 +836,10 @@ function libCodeOf(p) {
   let h = 0x811c9dc5; for (const ch of 'ano02:' + p.id) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
   return String(1000 + (h >>> 0) % 9000);
 }
-const isLiberado = p => { try { return localStorage.getItem('cdd-lib-' + p.id) === libCodeOf(p); } catch (e) { return false; } };
+/* A liberação vale só enquanto a página estiver aberta: ao abrir de novo, a missão volta a terminar em Game Over */
+const liberados = {};
+const isLiberado = p => liberados[p.id] === true;
+try { Object.keys(localStorage).filter(k => k.startsWith('cdd-lib-')).forEach(k => localStorage.removeItem(k)); } catch (e) {}
 const travado = () => !rec && document.body.classList.contains('solo') && !isLiberado(PEOPLE[cur]);
 
 /* ---------- Cartões ---------- */
@@ -1790,7 +1793,7 @@ function drawSaintWorld(sd) {
 }
 
 function drawSaintBanner() {
-  if (!saintBan || zoneBanner > 0 || (banner > 0 && attempt === 1)) return;
+  if (!saintBan || zoneBanner > 0 || (banner > 0 && attempt === 1) || state === 'gameover') return;
   const S = SANTOS[saintBan.k], t = saintBan.t, a = Math.max(0, Math.min(1, t / 20, (330 - t) / 25));
   const bw = Math.min(W - 40, 540), bx = (W - bw) / 2, by = 70, bh = 80;
   ctx.save(); ctx.globalAlpha = a;
@@ -2896,7 +2899,7 @@ $('libForm').addEventListener('submit', e => {
   e.preventDefault();
   const p = person(), v = $('libCode').value.replace(/\D/g, '');
   if (v === libCodeOf(p)) {
-    try { localStorage.setItem('cdd-lib-' + p.id, v); } catch (er) {}
+    liberados[p.id] = true;
     $('libBox').hidden = true; unlockAudio(); startAttempt(attempt + 1);
   } else $('libMsg').textContent = v ? 'Código incorreto. Confira com o seu formador.' : 'Digite o código que o seu formador passar.';
 });
