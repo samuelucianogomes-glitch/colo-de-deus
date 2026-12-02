@@ -339,7 +339,7 @@ const MORTE = {
 };
 const capital = t => t.charAt(0) + t.slice(1).toLowerCase();
 const FOGUETES = ['REGRA DE VIDA', 'CENÁCULOS', 'CÉLULAS', 'QUEM É A COLO DE DEUS', 'GAVETAS DA IDENTIDADE', 'MISSÃO DA COLO DE DEUS'];
-const REGRA = [['jejum', 'JEJUM'], ['peixe', 'ABSTINÊNCIA'], ['biblia', 'LECTIO DIVINA'], ['terco', 'TERÇO MARIANO'], ['misericordia', 'DIVINA MISERICÓRDIA'], ['missa', 'SANTA MISSA'], ['adoracao', 'ADORAÇÃO AO SANTÍSSIMO']];
+const REGRA = [['jejum', 'JEJUM'], ['peixe', 'ABSTINÊNCIA'], ['biblia', 'LECTIO DIVINA'], ['leitura', 'LEITURA ESPIRITUAL'], ['terco', 'TERÇO MARIANO'], ['misericordia', 'DIVINA MISERICÓRDIA'], ['confissao', 'CONFISSÃO'], ['missa', 'SANTA MISSA'], ['adoracao', 'ADORAÇÃO AO SANTÍSSIMO']];
 
 function zonasDe(p) {
   const j = JORNADA[p.id];
@@ -358,7 +358,7 @@ function zonasDe(p) {
     { tipo: 'plataforma', nome: 'PLATAFORMA DE FORMAÇÃO', item: it('livro', 'Plataforma de formação', 'Livros do ano',
       'A Vocação e A Constância, os livros deste ano, firmaram o caminho.', 'A Vocação e A Constância.') },
     { tipo: 'oracao', nome: 'VIDA DE ORAÇÃO', item: it('adoracao', 'Regra de vida', 'Vida de oração',
-      'Jejum, abstinência, Lectio Divina, terço mariano, devoção à Divina Misericórdia, Santa Missa e adoração ao Santíssimo.', 'Oração, jejum, Missa e adoração.') }
+      'Jejum, abstinência, Lectio Divina, leitura espiritual, terço mariano, devoção à Divina Misericórdia, confissão, Santa Missa e adoração ao Santíssimo.', 'Oração, jejum, Missa e adoração.') }
   ];
 }
 
@@ -544,6 +544,22 @@ function drawIcon(c, type, s) {
       c.fillStyle = CY; c.beginPath(); c.moveTo(-15, 0); c.quadraticCurveTo(-3, -11, 9, 0); c.quadraticCurveTo(-3, 11, -15, 0); c.fill();
       c.beginPath(); c.moveTo(7, 0); c.lineTo(16, -8); c.lineTo(16, 8); c.closePath(); c.fill();
       c.fillStyle = '#0a0c2a'; circ(-9, -1.5, 1.7);
+      break;
+    case 'confissao':
+      // estola roxa com cruzes douradas
+      c.fillStyle = '#8a5ad8';
+      c.beginPath(); c.moveTo(-9, -14); c.quadraticCurveTo(0, -6, 9, -14); c.lineTo(12, -11); c.lineTo(8, 16); c.lineTo(3, 16); c.lineTo(5, -6);
+      c.quadraticCurveTo(0, -3, -5, -6); c.lineTo(-3, 16); c.lineTo(-8, 16); c.lineTo(-12, -11); c.closePath(); c.fill();
+      c.fillStyle = GOLD; c.fillRect(-6.5, 6, 2, 7); c.fillRect(-8, 8, 5, 2); c.fillRect(4.5, 6, 2, 7); c.fillRect(3, 8, 5, 2);
+      c.fillRect(-1, -15, 2, 6); c.fillRect(-3, -13, 6, 2);
+      break;
+    case 'leitura':
+      // livro aberto com uma vela acesa
+      c.fillStyle = WH; c.beginPath(); c.moveTo(0, 2); c.quadraticCurveTo(-8, -2, -16, 1); c.lineTo(-16, 14); c.quadraticCurveTo(-8, 11, 0, 15); c.closePath(); c.fill();
+      c.beginPath(); c.moveTo(0, 2); c.quadraticCurveTo(8, -2, 16, 1); c.lineTo(16, 14); c.quadraticCurveTo(8, 11, 0, 15); c.closePath(); c.fill();
+      c.strokeStyle = '#9aa0c8'; c.lineWidth = 1; line(-12, 6, -4, 7); line(-12, 9, -4, 10); line(4, 7, 12, 6); line(4, 10, 12, 9);
+      c.fillStyle = '#f4ecd8'; c.fillRect(8, -11, 4, 10);
+      c.fillStyle = GOLD; c.beginPath(); c.moveTo(10, -19); c.quadraticCurveTo(13, -14, 10, -12); c.quadraticCurveTo(7, -14, 10, -19); c.fill();
       break;
     case 'misericordia':
       c.fillStyle = 'rgba(207,233,255,.9)'; c.beginPath(); c.moveTo(-1, -5); c.lineTo(-16, 16); c.lineTo(-3, 16); c.closePath(); c.fill();
@@ -960,6 +976,7 @@ const sfx = {
 let zones = [], curZone = 0, zoneBanner = 0, zoneBannerMax = 170;
 let tiles, COLS, markers, coinsDef, signs, respawnX, pitA, pitB, portalC, finishX;
 let enemiesDef = [], rocketsDef = [], regraDef = [], meteorsDef = [], trapA = 0, trapB = 0;
+let saintsDef = [], saintBan = null, colBioma = [];
 const EW = 26, EH = 28;
 function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
@@ -967,7 +984,7 @@ function buildLevel(p) {
   const rng = mulberry32(p.seed);
   const R = (a, b) => a + Math.floor(rng() * (b - a + 1));
   tiles = [...Array(ROWS)].map(() => Array(MAXC).fill('.'));
-  markers = []; coinsDef = []; signs = []; enemiesDef = []; rocketsDef = []; regraDef = []; meteorsDef = [];
+  markers = []; coinsDef = []; signs = []; enemiesDef = []; rocketsDef = []; regraDef = []; meteorsDef = []; saintsDef = [];
   const ground = (a, b) => { for (let c = a; c <= b; c++) { tiles[9][c] = '#'; tiles[10][c] = '#'; } };
   const col = (c, h) => { for (let i = 0; i < h; i++) tiles[8 - i][c] = 'B'; };
   const coin = (c, r) => coinsDef.push({ x: c * T + 16, y: r * T + 16 });
@@ -985,6 +1002,7 @@ function buildLevel(p) {
       else meteorsDef.push({ x: (x + 3) * T + 16, ph: R(0, 199) });
       x += 5;
     }
+    if (ZONA_SANTO[zi]) saintsDef.push({ k: ZONA_SANTO[zi], x: (x + (last ? 3 : 1)) * T + 16, seen: false });
     const L = R(11, 14);
     ground(x, x + L - 1);
     if (!last) {
@@ -1017,6 +1035,8 @@ function buildLevel(p) {
   trapA = x * T; trapB = (x + 4) * T;
   x += 16;
   COLS = x;
+  colBioma = [];
+  for (let c = 0; c < COLS; c++) { let k = 0; zones.forEach((z, i) => { if (c * T >= z.x0) k = i; }); colBioma[c] = BIOMAS[k]; }
   finishX = portalC * T + 16;
   // foguetes dos temas da plataforma
   const rc = spread(groundCols(Math.ceil(zones[5].x0 / T) + 1, prePit + 5), FOGUETES.length);
@@ -1070,7 +1090,7 @@ function selectPerson(i) {
   buildLevel(p);
   coins = coinsDef.map(c => ({ ...c, got: false })); coinCount = 0;
   resetEnemies(); resetJourney(); popups = [];
-  crumble = {}; pitFallen = false; particles = [];
+  crumble = {}; pitFallen = false; particles = []; saintBan = null;
   placeAt(64); camX = 0; attempt = 1;
   state = 'intro';
   $('introName').textContent = p.nome;
@@ -1089,6 +1109,7 @@ function startAttempt(n) {
     coins = coinsDef.map(c => ({ ...c, got: false })); coinCount = 0;
     markers.forEach(m => m.seen = false); pitFallen = false;
     lastDeath = null; lastFallInPit = lastFallInTrap = false;
+    saintsDef.forEach(sd => sd.seen = false); saintBan = null;
     resetJourney();
     placeAt(64);
   } else if (lastFallInPit || lastFallInTrap) placeAt(respawnX);
@@ -1257,6 +1278,7 @@ function update() {
   tick++; stateT++;
   if (banner > 0 && state === 'play') banner--;
   if (zoneBanner > 0 && state === 'play') zoneBanner--;
+  if (saintBan && state === 'play' && zoneBanner <= 0 && !(banner > 0 && attempt === 1) && ++saintBan.t > 330) saintBan = null;
   for (const k in crumble) { const c = crumble[k]; c.vy += 0.25; c.dy += c.vy; }
   if (trap) { trap.vy += 0.25; trap.dy += trap.vy; }
   if (medoFlash > 0) medoFlash--;
@@ -1364,6 +1386,7 @@ function update() {
       g.got = true; sfx.bell();
       popups.push({ x: g.x, y: g.y - 26, text: g.label, col: GOLD, life: 120 });
     }
+    for (const sd of saintsDef) if (!sd.seen && cx > sd.x - 150) { sd.seen = true; saintBan = { k: sd.k, t: 0 }; sfx.bell(); }
     const zk = zoneAt(cx);
     if (state === 'play' && zk > curZone) { state = 'warpin'; stateT = 0; nextZone = zk; warpX = zones[zk].px; sfx.warp(); }
     if (state === 'play') for (const m of markers) if (!m.seen && P.onGround && cx >= m.x) { m.seen = true; openStory(m.item, m.n + ' de ' + m.total + (m.item.label ? ' · ' + m.item.label : '')); break; }
@@ -1446,6 +1469,346 @@ function update() {
 const rnd = n => { const x = Math.sin(n * 127.1 + 3.7) * 43758.5453; return x - Math.floor(x); };
 const progress = () => Math.max(0, Math.min(1, (P.x - 64) / (finishX - 64)));
 const groundY = () => H - 52, padX = () => Math.round(W * 0.24);
+
+/* ---------- Cada portal leva a um cenário diferente ---------- */
+const BIOMAS = ['espaco', 'mar', 'montanha', 'deserto', 'assis', 'misericordia', 'fatima'];
+const BIOMA_NOME = ['ESPAÇO', 'MAR', 'MONTANHA', 'DESERTO', 'CAMPOS DE ASSIS', 'NOITE DA MISERICÓRDIA', 'FÁTIMA'];
+const CHAO = {
+  mar: ['#6b4a32', '#4e3424', '#a8784e', '#e0b07a', 'tabuas'],
+  montanha: ['#4d5568', '#3c4356', '#6f7a8e', '#f4f8ff', 'neve'],
+  deserto: ['#c98d4a', '#b0773a', '#e8b86a', '#ffe0a0', ''],
+  assis: ['#5a3d2a', '#4a3020', '#3f8f3a', '#8fdc6a', 'flores'],
+  misericordia: ['#3a3a4e', '#2a2a3a', '#5a5a72', '#c9d3e6', 'pedras'],
+  fatima: ['#8a6a48', '#735638', '#8a9a4a', '#cfe08a', 'grama']
+};
+function drawGround(tx, ty, x, y, top) {
+  const c = CHAO[colBioma[tx]];
+  if (!c) {
+    ctx.fillStyle = '#251c58'; ctx.fillRect(x, y, T, T);
+    ctx.fillStyle = '#1b1445';
+    for (let k = 0; k < 2; k++) { ctx.beginPath(); ctx.arc(x + 6 + rnd(tx * 7 + ty * 3 + k) * 20, y + 12 + rnd(tx + k * 5 + ty) * 14, 3 + k, 0, Math.PI * 2); ctx.fill(); }
+    if (top) {
+      ctx.fillStyle = '#3b2e86'; ctx.fillRect(x, y, T, 8);
+      ctx.fillStyle = person().cor; ctx.fillRect(x, y, T, 2);
+      ctx.fillStyle = 'rgba(79,240,255,.18)'; ctx.fillRect(x, y + 2, T, 4);
+    }
+    return;
+  }
+  ctx.fillStyle = c[0]; ctx.fillRect(x, y, T, T);
+  ctx.fillStyle = c[1];
+  if (c[4] === 'tabuas') {
+    for (let k = 0; k < 4; k++) ctx.fillRect(x, y + 7 + k * 8, T, 1.5);
+    ctx.fillRect(x + (tx % 2 ? 9 : 23), y, 1.5, T);
+  } else if (c[4] === 'pedras') {
+    ctx.save(); ctx.beginPath(); ctx.rect(x, y, T, T); ctx.clip();
+    ctx.strokeStyle = c[1]; ctx.lineWidth = 2;
+    for (let r = 0; r < 3; r++) for (let k = -1; k < 2; k++) { ctx.beginPath(); ctx.roundRect(x + k * 16 + (r % 2) * 8 + 1, y + 1 + r * 11, 14, 10, 3); ctx.stroke(); }
+    ctx.restore();
+  } else {
+    for (let k = 0; k < 2; k++) { ctx.beginPath(); ctx.arc(x + 6 + rnd(tx * 7 + ty * 3 + k) * 20, y + 12 + rnd(tx + k * 5 + ty) * 14, 2.5 + k, 0, Math.PI * 2); ctx.fill(); }
+  }
+  if (!top) return;
+  ctx.fillStyle = c[2]; ctx.fillRect(x, y, T, 7);
+  ctx.fillStyle = c[3]; ctx.fillRect(x, y, T, 2);
+  if (c[4] === 'flores' || c[4] === 'grama') {
+    ctx.fillStyle = c[2];
+    for (let k = 0; k < 4; k++) { const gx = x + 3 + k * 8 + rnd(tx + k) * 3; ctx.beginPath(); ctx.moveTo(gx - 2, y); ctx.lineTo(gx, y - 4 - rnd(tx * 3 + k) * 3); ctx.lineTo(gx + 2, y); ctx.fill(); }
+    if (c[4] === 'flores' && rnd(tx * 11) > 0.35) { ctx.fillStyle = rnd(tx * 5) > 0.5 ? '#ffd56e' : '#ff9ad6'; ctx.beginPath(); ctx.arc(x + 6 + rnd(tx * 13) * 20, y - 3, 2, 0, Math.PI * 2); ctx.fill(); }
+  } else if (c[4] === 'neve') {
+    ctx.fillStyle = '#f4f8ff'; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.ellipse(x + 5 + k * 11, y + 1, 6, 2.5, 0, 0, Math.PI * 2); ctx.fill(); }
+  }
+}
+
+function skyGrad(a, b, c) { const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, a); g.addColorStop(0.55, b); g.addColorStop(1, c); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+function sunAt(x, y, r, core, glow) {
+  const g = ctx.createRadialGradient(x, y, r * 0.3, x, y, r * 3.2);
+  g.addColorStop(0, glow); g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g; ctx.fillRect(x - r * 3.2, y - r * 3.2, r * 6.4, r * 6.4);
+  ctx.fillStyle = core; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+}
+const hillY = (sx, par, base, amp, seed, wl) => { const wx = sx + camX * par; return base - amp * (0.5 + 0.5 * Math.sin(wx / wl + seed)) - amp * 0.4 * Math.sin(wx / (wl * 0.43) + seed * 2); };
+function hills(par, base, amp, col, seed, wl) {
+  ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, H);
+  for (let sx = 0; sx <= W + 8; sx += 8) ctx.lineTo(sx, hillY(sx, par, base, amp, seed, wl));
+  ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+}
+function repeatAt(par, spacing, seed, fn) {
+  const off = camX * par;
+  for (let i = Math.floor((off - 300) / spacing); i <= Math.floor((off + W + 300) / spacing); i++) fn(i * spacing - off + rnd(i + seed) * spacing * 0.3, i);
+}
+function peaks(par, base, h, col, snow, seed, spacing) {
+  repeatAt(par, spacing, seed, (cx, i) => {
+    const ph = h * (0.6 + rnd(i * 3 + seed) * 0.4), hw = ph * 1.15;
+    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(cx - hw, base); ctx.lineTo(cx, base - ph); ctx.lineTo(cx + hw, base); ctx.closePath(); ctx.fill();
+    if (snow) {
+      ctx.fillStyle = snow; ctx.beginPath(); ctx.moveTo(cx, base - ph);
+      ctx.lineTo(cx - hw * 0.26, base - ph * 0.74); ctx.lineTo(cx - hw * 0.1, base - ph * 0.79); ctx.lineTo(cx + hw * 0.04, base - ph * 0.72);
+      ctx.lineTo(cx + hw * 0.14, base - ph * 0.78); ctx.lineTo(cx + hw * 0.26, base - ph * 0.74); ctx.closePath(); ctx.fill();
+    }
+  });
+}
+function cloudsAt(par, y, col, seed, n) {
+  const span = W + 320;
+  for (let i = 0; i < n; i++) {
+    const cx = ((rnd(i + seed) * 1600 - camX * par - tick * 0.08 * (1 + i % 3)) % span + span) % span - 160, cy = y + rnd(i * 7 + seed) * 50;
+    ctx.fillStyle = col; ctx.beginPath();
+    ctx.ellipse(cx, cy, 44, 11, 0, 0, Math.PI * 2); ctx.ellipse(cx - 22, cy + 2, 24, 9, 0, 0, Math.PI * 2); ctx.ellipse(cx + 16, cy - 6, 26, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+function birdsAt(n, col, seed, y0) {
+  const span = W + 200;
+  ctx.strokeStyle = col; ctx.lineWidth = 1.6;
+  for (let i = 0; i < n; i++) {
+    const bx = ((rnd(i + seed) * 1000 + tick * (0.5 + rnd(i) * 0.4) - camX * 0.3) % span + span) % span - 100;
+    const by = y0 + rnd(i * 5 + seed) * 70 + Math.sin(tick * 0.03 + i) * 6, fl = Math.sin(tick * 0.25 + i * 2) * 3;
+    ctx.beginPath(); ctx.moveTo(bx - 6, by - fl); ctx.quadraticCurveTo(bx - 3, by - 3, bx, by); ctx.quadraticCurveTo(bx + 3, by - 3, bx + 6, by - fl); ctx.stroke();
+  }
+}
+function starsAt(n, maxY) {
+  for (let i = 0; i < n; i++) {
+    ctx.fillStyle = `rgba(255,255,255,${0.35 + 0.35 * Math.sin(tick * 0.05 + i)})`;
+    ctx.fillRect(((rnd(i + 5) * 1400 - camX * 0.05) % 1400 + 1400) % 1400 - 20, rnd(i * 3 + 1) * maxY, 1.5, 1.5);
+  }
+}
+const triF = (pts, col) => { ctx.fillStyle = col; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fill(); };
+
+function drawBiome(b) {
+  if (b === 'mar') {
+    // Mar da Galileia: barco de pescadores, gaivotas
+    skyGrad('#0f2f6e', '#3f8fd0', '#c9ecff');
+    sunAt(W * 0.8, 70, 22, '#fff6d8', 'rgba(255,240,190,.7)');
+    cloudsAt(0.05, 36, 'rgba(255,255,255,.75)', 11, 6);
+    const hz = 196, sg = ctx.createLinearGradient(0, hz, 0, H);
+    sg.addColorStop(0, '#62b6e8'); sg.addColorStop(1, '#0d3a78');
+    ctx.fillStyle = sg; ctx.fillRect(0, hz, W, H - hz);
+    ctx.fillStyle = 'rgba(255,246,216,.35)';
+    for (let k = 0; k < 6; k++) ctx.fillRect(W * 0.8 - 30 + k * 5 + Math.sin(tick * 0.05 + k) * 4, hz + 6 + k * 10, 60 - k * 9, 2);
+    repeatAt(0.15, 1100, 5, (bx) => {
+      const by = hz + 16 + Math.sin(tick * 0.04) * 2, rk = Math.sin(tick * 0.04) * 0.04;
+      ctx.save(); ctx.translate(bx, by); ctx.rotate(rk);
+      triF([[-32, 0], [32, 0], [22, 11], [-22, 11]], '#5a3a2a');
+      ctx.fillStyle = '#3a2418'; ctx.fillRect(-1, -46, 2, 46);
+      triF([[1, -44], [26, -6], [1, -6]], '#f4ecd8'); triF([[-2, -38], [-20, -6], [-2, -6]], '#e6dcc4');
+      ctx.restore();
+    });
+    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1.5;
+    for (let r = 0; r < 7; r++) {
+      const y = hz + 10 + r * r * 3 + r * 6, par = 0.1 + r * 0.06;
+      ctx.beginPath();
+      for (let sx = 0; sx <= W; sx += 6) { const v = Math.sin((sx + camX * par) / (18 + r * 4) + tick * 0.05 + r) * (1 + r * 0.4); sx ? ctx.lineTo(sx, y + v) : ctx.moveTo(sx, y + v); }
+      ctx.stroke();
+    }
+    birdsAt(5, 'rgba(255,255,255,.9)', 3, 50);
+  } else if (b === 'montanha') {
+    skyGrad('#1d2c64', '#6f95cf', '#f3d8b6');
+    sunAt(W * 0.22, 92, 18, '#fff3d0', 'rgba(255,230,180,.55)');
+    cloudsAt(0.04, 56, 'rgba(255,255,255,.55)', 21, 5);
+    peaks(0.08, 252, 175, '#8ea6cf', '#f4f8ff', 2, 260);
+    peaks(0.18, 272, 120, '#5e76a6', '#e6eefc', 9, 200);
+    hills(0.32, 290, 36, '#3d5078', 4, 90);
+    repeatAt(0.32, 64, 13, (x, i) => {
+      if (rnd(i * 7) < 0.45) return;
+      const bse = hillY(x, 0.32, 290, 36, 4, 90) + 6;
+      triF([[x - 10, bse], [x, bse - 28], [x + 10, bse]], '#24395a'); triF([[x - 7, bse - 12], [x, bse - 38], [x + 7, bse - 12]], '#24395a');
+    });
+  } else if (b === 'deserto') {
+    skyGrad('#2e6cc0', '#8fc8ee', '#ffe2b0');
+    sunAt(W * 0.7, 62, 28, '#fffbe8', 'rgba(255,236,180,.8)');
+    hills(0.06, 232, 48, '#f0c27a', 1, 160);
+    repeatAt(0.06, 700, 7, (x) => {
+      const bse = hillY(x, 0.06, 232, 48, 1, 160) + 4;
+      triF([[x - 26, bse], [x, bse - 28], [x + 26, bse]], '#8a5a3a'); triF([[x - 7, bse], [x, bse - 14], [x + 7, bse]], '#3a2418');
+    });
+    hills(0.15, 258, 38, '#e0a85e', 3, 120);
+    repeatAt(0.15, 420, 17, (x) => {
+      const bse = hillY(x, 0.15, 258, 38, 3, 120) + 4;
+      ctx.strokeStyle = '#6a4a2a'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x, bse); ctx.quadraticCurveTo(x + 6, bse - 26, x + 2, bse - 48); ctx.stroke();
+      ctx.fillStyle = '#3f7a3a';
+      for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + (k - 2) * 0.6; ctx.beginPath(); ctx.ellipse(x + 2 + Math.cos(a) * 13, bse - 48 + Math.sin(a) * 5 + 4, 15, 4, a, 0, Math.PI * 2); ctx.fill(); }
+    });
+    hills(0.3, 284, 22, '#c98d4a', 6, 90);
+    ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 1.2;
+    for (let k = 0; k < 5; k++) {
+      const y = 140 + k * 20, x0 = ((k * 173 - tick * 0.3) % W + W) % W;
+      ctx.beginPath(); for (let d = 0; d <= 60; d += 4) { const yy = y + Math.sin(d / 6 + tick * 0.1) * 1.5; d ? ctx.lineTo(x0 + d, yy) : ctx.moveTo(x0 + d, yy); } ctx.stroke();
+    }
+  } else if (b === 'assis') {
+    // Campos de Assis: a basílica no morro, ciprestes e pássaros
+    skyGrad('#3a8ee8', '#8fcdf5', '#e6f6ff');
+    sunAt(W * 0.84, 58, 20, '#fff8dc', 'rgba(255,245,200,.7)');
+    cloudsAt(0.05, 36, 'rgba(255,255,255,.85)', 31, 6);
+    hills(0.07, 218, 40, '#8fbf7a', 2, 200);
+    repeatAt(0.07, 1300, 4, (x) => {
+      const bse = hillY(x, 0.07, 218, 40, 2, 200) + 8, st = '#efe3c6', sh = '#cdbd98';
+      for (let k = 0; k < 5; k++) { ctx.fillStyle = st; ctx.fillRect(x - 150 + k * 14, bse - 14 - (k % 2) * 6, 12, 14 + (k % 2) * 6); ctx.fillStyle = '#c86a4a'; ctx.fillRect(x - 151 + k * 14, bse - 16 - (k % 2) * 6, 14, 3); }
+      ctx.fillStyle = sh; ctx.fillRect(x - 80, bse - 14, 140, 14);
+      ctx.fillStyle = 'rgba(90,70,50,.55)'; for (let k = 0; k < 12; k++) { ctx.beginPath(); ctx.roundRect(x - 76 + k * 11, bse - 11, 6, 9, [3, 3, 0, 0]); ctx.fill(); }
+      ctx.fillStyle = st; ctx.fillRect(x - 40, bse - 42, 64, 28);
+      triF([[x - 44, bse - 42], [x - 8, bse - 60], [x + 28, bse - 42]], st);
+      ctx.fillStyle = 'rgba(90,70,50,.55)'; ctx.beginPath(); ctx.arc(x - 8, bse - 32, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = st; ctx.fillRect(x + 34, bse - 70, 14, 56);
+      triF([[x + 32, bse - 70], [x + 41, bse - 84], [x + 50, bse - 70]], '#c86a4a');
+    });
+    hills(0.16, 252, 30, '#6aaf55', 5, 140);
+    repeatAt(0.16, 80, 23, (x, i) => {
+      if (rnd(i * 3 + 1) < 0.5) return;
+      const bse = hillY(x, 0.16, 252, 30, 5, 140) + 4;
+      ctx.fillStyle = '#2f6a3a'; ctx.beginPath(); ctx.ellipse(x, bse - 20, 5.5, 22, 0, 0, Math.PI * 2); ctx.fill();
+    });
+    hills(0.3, 286, 18, '#4f9f46', 8, 90);
+    birdsAt(8, '#3a3a4a', 9, 46);
+  } else if (b === 'misericordia') {
+    // Noite da Misericórdia: os raios descem sobre a cidade
+    skyGrad('#060820', '#141a48', '#2a2660');
+    starsAt(80, 200);
+    sunAt(W * 0.14, 58, 15, '#f4f0d8', 'rgba(220,220,255,.35)');
+    const ox = W * 0.55, oy = -30;
+    const ray = (dx0, dx1, col) => {
+      const g = ctx.createLinearGradient(ox, oy, ox, H);
+      g.addColorStop(0, col.replace('A', '.32')); g.addColorStop(1, col.replace('A', '0'));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(ox - 4, oy); ctx.lineTo(ox + dx0, H); ctx.lineTo(ox + dx1, H); ctx.lineTo(ox + 4, oy); ctx.closePath(); ctx.fill();
+    };
+    ray(-210, -40, 'rgba(210,235,255,A)'); ray(40, 210, 'rgba(255,74,90,A)');
+    repeatAt(0.12, 720, 3, (x) => {
+      const bse = 262, ci = '#151a3c';
+      ctx.fillStyle = ci; ctx.fillRect(x - 220, bse - 40, 440, 60);
+      for (let k = 0; k < 9; k++) { const h = 30 + rnd(k + 40) * 40; ctx.fillRect(x - 210 + k * 46, bse - 40 - h, 36, h); triF([[x - 212 + k * 46, bse - 40 - h], [x - 192 + k * 46, bse - 56 - h], [x - 172 + k * 46, bse - 40 - h]], ci); }
+      ctx.fillRect(x - 10, bse - 150, 22, 150); triF([[x - 12, bse - 150], [x + 1, bse - 190], [x + 14, bse - 150]], ci);
+      ctx.fillRect(x + 22, bse - 120, 20, 120); ctx.beginPath(); ctx.ellipse(x + 32, bse - 122, 11, 13, 0, Math.PI, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = GOLD; ctx.fillRect(x, bse - 200, 2, 12); ctx.fillRect(x - 3, bse - 196, 8, 2);
+      for (let k = 0; k < 30; k++) if (rnd(k + 7) > 0.45) { ctx.fillStyle = rnd(k) > 0.7 ? 'rgba(255,213,110,.75)' : 'rgba(255,190,120,.5)'; ctx.fillRect(x - 200 + rnd(k * 3) * 400, bse - 30 - rnd(k * 5) * 60, 4, 5); }
+    });
+    ctx.fillStyle = '#151a3c'; ctx.fillRect(0, 280, W, H - 280);
+  } else if (b === 'fatima') {
+    // Fátima: o sol que dança, a basílica e as azinheiras
+    skyGrad('#2b2166', '#c56f8f', '#ffd9a0');
+    const sx = W * 0.72, sy = 78;
+    ctx.save(); ctx.translate(sx, sy); ctx.rotate(tick * 0.006);
+    for (let k = 0; k < 12; k++) { ctx.rotate(Math.PI / 6); ctx.fillStyle = k % 2 ? 'rgba(255,230,150,.22)' : 'rgba(255,190,220,.18)'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-9, 130); ctx.lineTo(9, 130); ctx.closePath(); ctx.fill(); }
+    ctx.restore();
+    sunAt(sx, sy, 20 + Math.sin(tick * 0.05) * 1.5, '#fff4d0', 'rgba(255,230,170,.75)');
+    hills(0.06, 232, 30, '#9a7c8a', 2, 220);
+    repeatAt(0.06, 1300, 6, (x) => {
+      const bse = hillY(x, 0.06, 232, 30, 2, 220) + 6, st = '#f2ead8';
+      ctx.fillStyle = st; ctx.fillRect(x - 120, bse - 16, 240, 16);
+      ctx.fillStyle = 'rgba(120,100,90,.45)'; for (let k = 0; k < 20; k++) ctx.fillRect(x - 116 + k * 12, bse - 14, 2, 14);
+      ctx.fillStyle = st; ctx.fillRect(x - 30, bse - 46, 60, 46); ctx.fillRect(x - 7, bse - 118, 14, 76);
+      ctx.beginPath(); ctx.arc(x, bse - 118, 8, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = GOLD; ctx.fillRect(x - 1, bse - 138, 2, 14); ctx.fillRect(x - 4, bse - 134, 8, 2);
+      ctx.beginPath(); ctx.arc(x, bse - 126, 3.5, 0, Math.PI * 2); ctx.fill();
+    });
+    hills(0.14, 262, 26, '#7d8a52', 5, 150);
+    repeatAt(0.14, 140, 19, (x, i) => {
+      if (rnd(i * 5) < 0.45) return;
+      const bse = hillY(x, 0.14, 262, 26, 5, 150) + 6;
+      ctx.fillStyle = '#4a3a2a'; ctx.fillRect(x - 2, bse - 18, 4, 18);
+      ctx.fillStyle = '#3f5a32'; [[0, -26, 13], [-10, -20, 9], [10, -20, 9]].forEach(([dx, dy, r]) => { ctx.beginPath(); ctx.arc(x + dx, bse + dy, r, 0, Math.PI * 2); ctx.fill(); });
+    });
+    hills(0.28, 286, 18, '#6a7a42', 9, 90);
+  }
+}
+
+/* ---------- Santos que aparecem no caminho ---------- */
+const SANTOS = {
+  jp2: { nome: 'SÃO JOÃO PAULO II', frase: '"Não tenhais medo! Abri, escancarai as portas a Cristo!"', sub: 'Avance para águas mais profundas.' },
+  francisco: { nome: 'SÃO FRANCISCO DE ASSIS', frase: '"Senhor, fazei de mim um instrumento de vossa paz."', sub: 'Simplicidade, alegria e amor a toda a criação.' },
+  faustina: { nome: 'SANTA FAUSTINA', frase: '"Jesus, eu confio em Vós!"', sub: 'A misericórdia de Deus é maior que qualquer queda.' },
+  fatima: { nome: 'NOSSA SENHORA DE FÁTIMA', frase: '"O meu Imaculado Coração será o teu refúgio e o caminho que te conduzirá até Deus."', sub: 'Rezem o terço todos os dias.' }
+};
+const ZONA_SANTO = [null, 'jp2', null, null, 'francisco', 'faustina', 'fatima'];
+
+/* Santo desenhado com os pés em (0,0), cerca de 66 px de altura */
+function drawSaint(c, k, t) {
+  c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+  const circ = (x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); };
+  const ln = (a, b, d, e) => { c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke(); };
+  const robe = (col, w0, w1) => { c.fillStyle = col; c.beginPath(); c.moveTo(-w0, 0); c.lineTo(-w1, -38); c.quadraticCurveTo(0, -43, w1, -38); c.lineTo(w0, 0); c.closePath(); c.fill(); };
+  const hy = -60;
+  const gl = c.createRadialGradient(0, hy + 10, 3, 0, hy + 10, 30);
+  gl.addColorStop(0, 'rgba(255,213,110,.55)'); gl.addColorStop(1, 'rgba(255,213,110,0)');
+  c.fillStyle = gl; c.fillRect(-30, hy - 20, 60, 60);
+  c.strokeStyle = GOLD; c.lineWidth = 2; c.beginPath(); c.ellipse(0, hy, 10, 3.5, 0, 0, Math.PI * 2); c.stroke();
+  const skin = '#f2c9a0';
+  if (k === 'jp2') {
+    c.strokeStyle = '#d9c27a'; c.lineWidth = 2; ln(14, 2, 14, -62); ln(9, -56, 19, -56);
+    robe('#f4f4f8', 11, 8);
+    c.fillStyle = 'rgba(150,160,200,.35)'; c.fillRect(3, -38, 5, 38);
+    c.fillStyle = '#f4f4f8'; c.beginPath(); c.ellipse(0, -37, 10.5, 5, 0, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#f4f4f8'; c.lineWidth = 4; ln(7, -33, 13, -36);
+    c.fillStyle = GOLD; c.fillRect(-1, -32, 2, 8); c.fillRect(-3, -30, 6, 2);
+    c.fillStyle = skin; circ(0, -47, 7); circ(14, -37, 2.2);
+    c.fillStyle = '#f4f4f8'; c.beginPath(); c.arc(0, -49, 6.6, Math.PI, 0); c.fill();
+  } else if (k === 'francisco') {
+    robe('#7a5a3a', 12, 8);
+    c.strokeStyle = '#7a5a3a'; c.lineWidth = 4; ln(-6, -34, -16, -42); ln(6, -34, 16, -42);
+    c.strokeStyle = '#f0e6d0'; c.lineWidth = 1.5; ln(-8, -24, 8, -24); ln(3, -24, 4, -10);
+    c.fillStyle = '#6a4a2e'; circ(0, -46, 9);
+    c.fillStyle = skin; circ(0, -47, 6.5); circ(-17, -43, 2.4); circ(17, -43, 2.4);
+    c.fillStyle = '#6a4a2e'; c.beginPath(); c.arc(0, -48, 6.6, Math.PI * 1.05, Math.PI * 1.95); c.lineTo(0, -50); c.fill();
+    c.fillStyle = skin; circ(0, -52, 3);
+    c.strokeStyle = '#3a3a4a'; c.lineWidth = 1.4;
+    const bird = (x, y, fl) => { c.beginPath(); c.moveTo(x - 4, y - fl); c.quadraticCurveTo(x - 2, y - 2, x, y); c.quadraticCurveTo(x + 2, y - 2, x + 4, y - fl); c.stroke(); };
+    for (let i = 0; i < 3; i++) { const a = t * 0.04 + i * 2.1; bird(Math.cos(a) * 24, -60 + Math.sin(a) * 9, Math.sin(t * 0.3 + i) * 2.5); }
+    c.fillStyle = '#8a7a6a'; c.beginPath(); c.ellipse(19, -47, 3.5, 2.2, 0, 0, Math.PI * 2); c.fill();
+  } else if (k === 'faustina') {
+    const ray = (x0, x1, col) => { const g = c.createLinearGradient(0, -30, 0, 4); g.addColorStop(0, col + '.8)'); g.addColorStop(1, col + '0)'); c.fillStyle = g; c.beginPath(); c.moveTo(-1, -30); c.lineTo(x0, 4); c.lineTo(x1, 4); c.lineTo(1, -30); c.closePath(); c.fill(); };
+    ray(-24, -6, 'rgba(210,235,255,'); ray(6, 24, 'rgba(255,74,90,');
+    robe('#1e1e2a', 11, 8);
+    c.fillStyle = '#1e1e2a'; c.beginPath(); c.moveTo(-10, -30); c.quadraticCurveTo(-11, -52, 0, -56); c.quadraticCurveTo(11, -52, 10, -30); c.closePath(); c.fill();
+    c.fillStyle = '#f4f4f8'; circ(0, -46, 7.5); c.beginPath(); c.ellipse(0, -37, 8, 3.5, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = skin; circ(0, -46, 5.4); circ(0, -28, 2.6);
+  } else {
+    // Nossa Senhora de Fátima, sobre a nuvem
+    c.fillStyle = 'rgba(255,255,255,.9)'; [[-10, 1, 8], [0, 3, 10], [10, 1, 8]].forEach(([x, y, r]) => circ(x, y, r));
+    c.fillStyle = '#fbfbff'; c.beginPath(); c.moveTo(-13, -2); c.lineTo(-10, -46); c.quadraticCurveTo(0, -60, 10, -46); c.lineTo(13, -2); c.closePath(); c.fill();
+    c.strokeStyle = GOLD; c.lineWidth = 1.2; c.stroke();
+    c.fillStyle = '#eef0ff'; c.beginPath(); c.moveTo(-6, -40); c.lineTo(-7, -4); c.lineTo(7, -4); c.lineTo(6, -40); c.closePath(); c.fill();
+    c.fillStyle = GOLD; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 1.4 : 3.2; c.lineTo(Math.cos(a) * r, -9 + Math.sin(a) * r); } c.closePath(); c.fill();
+    c.fillStyle = skin; circ(0, -46, 5.2); circ(0, -30, 2.4);
+    c.strokeStyle = '#ffffff'; c.lineWidth = 1; c.setLineDash([1.5, 2]); ln(0, -28, 0, -16); c.setLineDash([]);
+    c.fillStyle = GOLD; c.fillRect(-0.7, -17, 1.4, 4); c.fillRect(-2, -16, 4, 1.2);
+    c.beginPath(); c.moveTo(-6, -53); for (let i = 0; i <= 4; i++) { c.lineTo(-6 + i * 3, i % 2 ? -55 : -59); } c.lineTo(6, -53); c.closePath(); c.fill();
+  }
+  c.restore();
+}
+
+function drawSaintWorld(sd) {
+  const x = sd.x - camX, gy = 9 * T;
+  if (x < -80 || x > W + 80) return;
+  const pl = ctx.createLinearGradient(0, 0, 0, gy);
+  pl.addColorStop(0, 'rgba(255,213,110,0)'); pl.addColorStop(1, 'rgba(255,213,110,.22)');
+  ctx.fillStyle = pl; ctx.fillRect(x - 22, 0, 44, gy);
+  ctx.save(); ctx.translate(x, gy);
+  if (sd.k === 'fatima') {
+    ctx.fillStyle = '#4a3a2a'; ctx.fillRect(-3, -26, 6, 26);
+    ctx.fillStyle = '#3f5a32'; [[0, -34, 15], [-12, -28, 10], [12, -28, 10]].forEach(([dx, dy, r]) => { ctx.beginPath(); ctx.arc(dx, dy, r, 0, Math.PI * 2); ctx.fill(); });
+    ctx.translate(0, -42 + Math.sin(tick * 0.04) * 2);
+  }
+  drawSaint(ctx, sd.k, tick);
+  ctx.restore();
+}
+
+function drawSaintBanner() {
+  if (!saintBan || zoneBanner > 0 || (banner > 0 && attempt === 1)) return;
+  const S = SANTOS[saintBan.k], t = saintBan.t, a = Math.max(0, Math.min(1, t / 20, (330 - t) / 25));
+  const bw = Math.min(W - 40, 540), bx = (W - bw) / 2, by = 70, bh = 80;
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.fillStyle = 'rgba(8,8,34,.88)'; ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 14); ctx.fill();
+  ctx.strokeStyle = GOLD; ctx.lineWidth = 1.3; ctx.stroke();
+  ctx.save(); ctx.beginPath(); ctx.roundRect(bx + 8, by + 8, 62, bh - 16, 10); ctx.clip();
+  ctx.fillStyle = 'rgba(255,213,110,.12)'; ctx.fillRect(bx + 8, by + 8, 62, bh - 16);
+  ctx.translate(bx + 39, by + bh - 6); ctx.scale(0.8, 0.8); drawSaint(ctx, saintBan.k, tick);
+  ctx.restore();
+  const tx = bx + 82, tw = bw - 96;
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.font = '800 11px Orbitron, sans-serif'; ctx.fillStyle = GOLD; ctx.fillText(S.nome, tx, by + 16);
+  ctx.font = '700 13px Nunito, sans-serif'; ctx.fillStyle = '#eef0ff';
+  const ls = wrapLines(S.frase, tw).slice(0, 2);
+  ls.forEach((l, i) => ctx.fillText(l, tx, by + 36 + i * 17));
+  ctx.font = 'italic 600 11px Nunito, sans-serif'; ctx.fillStyle = CY; ctx.fillText(S.sub, tx, by + 36 + ls.length * 17 + 2);
+  ctx.restore();
+}
 
 function drawSpace() {
   const p = person();
@@ -1702,15 +2065,7 @@ function drawLandmarks() {
 
 function drawTile(ch, tx, ty, x, y) {
   if (ch === '#') {
-    const top = ty === 0 || tiles[ty - 1][tx] !== '#';
-    ctx.fillStyle = '#251c58'; ctx.fillRect(x, y, T, T);
-    ctx.fillStyle = '#1b1445';
-    for (let k = 0; k < 2; k++) { ctx.beginPath(); ctx.arc(x + 6 + rnd(tx * 7 + ty * 3 + k) * 20, y + 12 + rnd(tx + k * 5 + ty) * 14, 3 + k, 0, Math.PI * 2); ctx.fill(); }
-    if (top) {
-      ctx.fillStyle = '#3b2e86'; ctx.fillRect(x, y, T, 8);
-      ctx.fillStyle = person().cor; ctx.fillRect(x, y, T, 2);
-      ctx.fillStyle = 'rgba(79,240,255,.18)'; ctx.fillRect(x, y + 2, T, 4);
-    }
+    drawGround(tx, ty, x, y, ty === 0 || tiles[ty - 1][tx] !== '#');
   } else if (ch === 'B') {
     ctx.fillStyle = '#3a3f74'; ctx.fillRect(x, y, T, T);
     ctx.strokeStyle = '#8f96d6'; ctx.lineWidth = 2; ctx.strokeRect(x + 2, y + 2, T - 4, T - 4);
@@ -1720,18 +2075,7 @@ function drawTile(ch, tx, ty, x, y) {
     // parece chão comum; só desaba na pegadinha
     const dy = trap ? trap.dy : 0;
     if (dy > H) return;
-    ctx.save(); ctx.translate(0, dy);
-    ctx.fillStyle = '#251c58'; ctx.fillRect(x, y, T, T);
-    ctx.fillStyle = '#1b1445';
-    for (let k = 0; k < 2; k++) { ctx.beginPath(); ctx.arc(x + 6 + rnd(tx * 7 + ty * 3 + k) * 20, y + 12 + rnd(tx + k * 5 + ty) * 14, 3 + k, 0, Math.PI * 2); ctx.fill(); }
-    if (ty === 9) {
-      ctx.fillStyle = '#3b2e86'; ctx.fillRect(x, y, T, 8);
-      ctx.fillStyle = person().cor; ctx.fillRect(x, y, T, 2);
-      ctx.fillStyle = 'rgba(79,240,255,.18)'; ctx.fillRect(x, y + 2, T, 4);
-      ctx.strokeStyle = 'rgba(10,8,30,.35)'; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(x + 8, y + 8); ctx.lineTo(x + 13, y + 16); ctx.lineTo(x + 10, y + 24); ctx.stroke();
-    }
-    ctx.restore();
+    ctx.save(); ctx.translate(0, dy); drawGround(tx, ty, x, y, ty === 9); ctx.restore();
   } else if (ch === 'S') {
     // cristais pontudos
     const b = y + T;
@@ -2176,7 +2520,7 @@ function drawHUD() {
     ctx.globalAlpha = Math.max(0, Math.min(1, zoneBanner / 25, (zoneBannerMax - zoneBanner) / 15));
     ctx.textAlign = 'center';
     ctx.font = '600 11px Orbitron, sans-serif'; ctx.fillStyle = '#4ff0ff';
-    ctx.fillText('FASE ' + (curZone + 1) + ' DE 7', W / 2, 74);
+    ctx.fillText('FASE ' + (curZone + 1) + ' DE 7 · ' + BIOMA_NOME[curZone], W / 2, 74);
     ctx.font = '800 24px Orbitron, sans-serif'; ctx.fillStyle = '#ffffff';
     ctx.shadowColor = '#ff5ad1'; ctx.shadowBlur = 14;
     ctx.fillText(z.nome, W / 2, 100);
@@ -2184,6 +2528,7 @@ function drawHUD() {
     villainLine(ZONA_VILAO[curZone], 126);
     ctx.globalAlpha = 1;
   }
+  drawSaintBanner();
   // regra de vida
   if (curZone === zones.length - 1 || regra.some(g => g.got)) {
     const n = regra.length, bw = n * 30 + 128, bx = (W - bw) / 2, by = H - 34;
@@ -2304,7 +2649,7 @@ function drawPhaseClear() {
   ctx.shadowBlur = 0;
   centerText('⚛ ' + coinCount + ' átomos', 102, '700 14px Nunito, sans-serif', '#dfe2ff');
   const last = nextZone === zones.length - 1;
-  centerText(last ? 'ÚLTIMA FASE' : 'PRÓXIMA FASE: ' + (nextZone + 1) + ' DE 7', 136, '600 11px Orbitron, sans-serif', last ? MG : CY);
+  centerText((last ? 'ÚLTIMA FASE' : 'PRÓXIMA FASE: ' + (nextZone + 1) + ' DE 7') + ' · ' + BIOMA_NOME[nextZone], 136, '600 11px Orbitron, sans-serif', last ? MG : CY);
   const bw = 260, bh = 130, bx = (W - bw) / 2, by = 150;
   ctx.fillStyle = 'rgba(10,8,40,.9)'; ctx.strokeStyle = 'rgba(79,240,255,.5)'; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 12); ctx.fill(); ctx.stroke();
@@ -2357,14 +2702,19 @@ function drawGameOver() {
   ctx.globalAlpha = a;
   ctx.save(); ctx.translate(jx, 0);
   ctx.shadowColor = '#ff3b5c'; ctx.shadowBlur = 24;
-  centerText('GAME OVER', 130, '800 58px Orbitron, sans-serif', '#ff3b5c');
+  centerText('GAME OVER', 84, '800 50px Orbitron, sans-serif', '#ff3b5c');
   ctx.restore(); ctx.shadowBlur = 0;
   ctx.globalAlpha = Math.max(0, Math.min(1, (t - 50) / 30));
-  centerText('Missão interrompida.', 192, '700 18px Nunito, sans-serif', '#e4e6ff');
-  ctx.globalAlpha = Math.max(0, Math.min(1, (t - 100) / 30));
-  centerText('Peça ajuda ao seu formador.', 232, '800 22px Nunito, sans-serif', GOLD);
-  ctx.globalAlpha = Math.max(0, Math.min(1, (t - 150) / 30));
-  centerText('TENTATIVAS: ' + attempt, 290, '600 11px Orbitron, sans-serif', '#9ea3d8');
+  ctx.font = '700 16px Nunito, sans-serif';
+  const msg = wrapLines('Sozinhos, às vezes a gente cai. Mas ninguém foi feito para caminhar sozinho: é preciso confiar e aprender a caminhar juntos.', Math.min(W - 60, 540));
+  msg.forEach((l, i) => centerText(l, 134 + i * 22, '700 16px Nunito, sans-serif', '#e4e6ff'));
+  let gy = 134 + msg.length * 22 + 6;
+  ctx.globalAlpha = Math.max(0, Math.min(1, (t - 90) / 30));
+  centerText('A comunidade é uma família.', gy, '800 17px Nunito, sans-serif', '#ff9ad6');
+  ctx.globalAlpha = Math.max(0, Math.min(1, (t - 130) / 30));
+  centerText('Peça ajuda ao seu formador.', gy + 34, '800 22px Nunito, sans-serif', GOLD);
+  ctx.globalAlpha = Math.max(0, Math.min(1, (t - 170) / 30));
+  centerText('TENTATIVAS: ' + attempt, gy + 60, '600 11px Orbitron, sans-serif', '#9ea3d8');
   ctx.globalAlpha = 1;
 }
 
@@ -2393,11 +2743,13 @@ function render() {
     return;
   }
   if (state === 'winning' && stateT > 60) ctx.translate((Math.random() - .5) * 3, (Math.random() - .5) * 3);
-  drawSpace();
+  const bio = BIOMAS[curZone] || 'espaco';
+  if (bio === 'espaco') drawSpace(); else drawBiome(bio);
   drawLandmarks();
   signs.forEach(drawSign);
   drawRespawn();
   markers.forEach(drawMarker);
+  saintsDef.forEach(drawSaintWorld);
   drawFinalRocket();
   drawZonePortals();
   const c0 = Math.max(0, Math.floor(camX / T)), c1 = Math.min(COLS - 1, Math.ceil((camX + W) / T));
