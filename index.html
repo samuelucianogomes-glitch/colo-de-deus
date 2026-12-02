@@ -357,6 +357,7 @@ const ZONA_VILAO = ['mundo', 'medo', 'carne', 'preguica', 'carne', 'diabo', 'ira
 const ZONA_VILAO2 = [null, 'inveja', 'soberba', 'gula', 'avareza', 'luxuria', null];
 const OBSTACULO = [null, 'cristal', 'meteoro', 'cristal', 'meteoro', 'cristal'];
 const MORTE = {
+  fogo: ['Queimou nas labaredas!', 'Espere o fogo baixar: o chão avisa antes com faíscas.'],
   cristal: ['Ai, os cristais!', 'Pule por cima dos cristais e siga o caminho.'],
   meteoro: ['Atingido por um meteoro!', 'Olhe o aviso vermelho no chão e espere a hora certa.']
 };
@@ -1066,6 +1067,7 @@ let saintsDef = [], saintBan = null, colBioma = [];
 let mplatsDef = [], mplats = [], mpits = [], dgaps = [], cps = [], jumpEdge = false, convo = null, hintsShown = {}, lastDeathX = 0;
 const DESAFIO = [null, 'plataformas', 'escada', 'caverna', 'duplo', 'carrinho'];
 let cartsDef = [], carts = [];
+let ventsDef = [], windZones = [];
 const EW = 26, EH = 28;
 function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
@@ -1074,7 +1076,7 @@ function buildLevel(p) {
   const R = (a, b) => a + Math.floor(rng() * (b - a + 1));
   tiles = [...Array(ROWS)].map(() => Array(MAXC).fill('.'));
   markers = []; coinsDef = []; signs = []; enemiesDef = []; rocketsDef = []; regraDef = []; meteorsDef = []; saintsDef = [];
-  mplatsDef = []; mpits = []; dgaps = []; cps = []; cartsDef = [];
+  mplatsDef = []; mpits = []; dgaps = []; cps = []; cartsDef = []; ventsDef = []; windZones = [];
   const ground = (a, b) => { for (let c = a; c <= b; c++) { tiles[9][c] = '#'; tiles[10][c] = '#'; } };
   const col = (c, h) => { for (let i = 0; i < h; i++) tiles[8 - i][c] = 'B'; };
   const coin = (c, r) => coinsDef.push({ x: c * T + 16, y: r * T + 16 });
@@ -1107,6 +1109,9 @@ function buildLevel(p) {
       enemiesDef.push({ tipo: ZONA_VILAO[zi], a: (x + 5) * T, b: (x + L - 10) * T - EW, x: (x + L - 11) * T, dir: -1 });
       enemiesDef.push({ tipo: dois, a: (x + L - 8) * T, b: (x + L - 4) * T - EW, x: (x + L - 5) * T, dir: -1 });
     } else enemiesDef.push({ tipo: ZONA_VILAO[zi], a: (x + 5) * T, b: (x + L - 4) * T - EW, x: (x + L - 5) * T, dir: -1 });
+    // clima de cada lugar
+    if (!last && BIOMAS[zi] === 'montanha') for (let c = x + 1; c < x + L - 1; c++) { tiles[9][c] = 'I'; tiles[10][c] = 'I'; }
+    if (!last && BIOMAS[zi] === 'assis') windZones.push({ a: x * T, b: (x + L) * T });
     x += L;
     // desafio no fim do trecho: plataformas que andam, escada, caverna (abaixar) ou salto duplo
     const ds = last ? null : DESAFIO[zi];
@@ -1125,6 +1130,8 @@ function buildLevel(p) {
     } else if (ds === 'caverna') {
       ground(x, x + 10);
       for (let r = 0; r <= 7; r++) for (let c = x + 4; c <= x + 6; c++) tiles[r][c] = 'R';
+      // labaredas na entrada e na saída da caverna
+      ventsDef.push({ x: (x + 1) * T + 16, ph: 0 }, { x: (x + 9) * T + 16, ph: 75 });
       coin(x + 5, 8); x += 11;
     } else if (ds === 'carrinho') {
       // trilho sobre o abismo: o carrinho pega velocidade e é preciso pular os buracos
@@ -1180,7 +1187,7 @@ function solidAt(tx, ty) {
   if (tx < 0 || tx >= COLS) return true;
   if (ty < 0 || ty >= ROWS) return false;
   const ch = tiles[ty][tx];
-  if (ch === '#' || ch === 'B' || ch === 'W' || ch === 'R' || ch === 'L') return true;
+  if (ch === '#' || ch === 'B' || ch === 'W' || ch === 'R' || ch === 'L' || ch === 'I') return true;
   if (ch === 'C') return !(crumble[tx] && crumble[tx].falling);
   if (ch === 'K') return !(trap && trap.falling);
   return false;
@@ -1292,6 +1299,7 @@ function closeStory() { storyEl.hidden = true; state = 'play'; stateT = 0; }
 
 function autoWait() {
   const fx = P.x + P.w;
+  for (const v of ventsDef) { const ph = ventPhase(v), d = v.x - 16 - fx; if (ph >= 45 && ph < 134 && d > -4 && d < 70) return true; }
   for (const m of meteorsDef) { const ph = mPhase(m), d = m.x - 22 - fx; if (ph >= 70 && ph < 184 && d > -4 && d < 74) return true; }
   return false;
 }
@@ -1317,7 +1325,8 @@ function autoControl() {
   for (const sh of shots) if (sh.kind === 'comida') {
     const disc = sh.vy * sh.vy + 2 * sh.g * (9 * T - 6 - sh.y), tl = (-sh.vy + Math.sqrt(Math.max(0, disc))) / sh.g, lx = sh.x + sh.vx * tl;
     const pc = P.x + P.w / 2;
-    if (lx > pc - 20 && lx < pc + 90 && P.onGround) { o.dir = 0; return o; }
+    if (P.onGround && Math.abs(lx - pc) < 30) { o.dir = -1; return o; }
+    if (lx > pc + 30 && lx < pc + 100 && P.onGround) { o.dir = 0; return o; }
   }
   const cx = P.x + P.w / 2, fx = P.x + P.w, feet = P.y + P.h;
   if (P.climb) { o.up = true; o.dir = 0; return o; }
@@ -1431,6 +1440,14 @@ function hSolid() {
     for (let ty = top; ty <= bot; ty++) if (solidAt(tx, ty)) { P.x = (tx + 1) * T; break; }
   }
 }
+function groundGrip() {
+  const cx = P.x + P.w / 2, tx = Math.floor(cx / T), ty = Math.floor((P.y + P.h + 1) / T);
+  if (ty < ROWS && tiles[ty] && tiles[ty][tx] === 'I') return 0.045;
+  if (colBioma[tx] === 'misericordia') return 0.18;
+  return 1;
+}
+const ventPhase = v => (tick + v.ph) % 150;
+const windAt = x => { const g = (tick % 260) >= 140; return g && windZones.some(w => x > w.a && x < w.b) ? (tick % 260 < 160 ? ((tick % 260) - 140) / 20 : 1) : 0; };
 function physics(dir, wantJump, controlled, up = false, down = false, edge = false) {
   const cx0 = P.x + P.w / 2;
   if (controlled && !P.climb) {
@@ -1459,7 +1476,9 @@ function physics(dir, wantJump, controlled, up = false, down = false, edge = fal
     }
   }
   if (controlled && !P.cart) { if (down && P.onGround) setCrouch(true); else if (P.crouch && !down) setCrouch(false); }
-  P.vx = dir * (P.crouch ? SPEED * 0.55 : slowed && P.onGround ? SPEED * 0.4 : SPEED);
+  const tgt = dir * (P.crouch ? SPEED * 0.55 : slowed && P.onGround ? SPEED * 0.4 : SPEED);
+  const fr = P.onGround ? groundGrip() : 1;
+  P.vx = fr >= 1 ? tgt : P.vx + (tgt - P.vx) * fr;
   if (dir) P.face = dir;
   if (P.cart) { P.vx = P.cart.v; P.face = 1; }
   if (P.onGround) {
@@ -1786,6 +1805,10 @@ function update() {
       if (mpits.some(p => p.a - P.x > 0 && p.a - P.x < 150)) hint('M', 'PULE NAS PLATAFORMAS');
       if (dgaps.some(g => g - P.x > 0 && g - P.x < 150)) hint('D', 'PULE 2× NO AR: SALTO DUPLO');
       if (carts.some(k => !k.done && k.x - P.x > 0 && k.x - P.x < 170)) hint('C', 'SUBA NO CARRINHO E PULE OS BURACOS');
+      if (near('I')) hint('I', 'CHÃO DE GELO: ESCORREGA!');
+      if (ventsDef.some(v => v.x - P.x > 0 && v.x - P.x < 170)) hint('F', 'CUIDADO: LABAREDAS!');
+      if (windAt(P.x + P.w / 2) > 0) hint('V', 'VENTO CONTRA!');
+      if (colBioma[Math.floor(P.x / T)] === 'misericordia') hint('U', 'CHUVA: O CHÃO ESTÁ MOLHADO');
     }
     for (const c of coins) if (!c.got && Math.abs(P.x + P.w / 2 - c.x) < 18 && Math.abs(P.y + P.h / 2 - c.y) < 30) { c.got = true; coinCount++; sfx.coin(); }
     const cx = P.x + P.w / 2;
@@ -1855,7 +1878,12 @@ function update() {
         }
       } else if (e.tipo === 'inveja') {
         // imita o formando: corre junto e pula quando ele pula
-        if (near < 220) { v = (dx > 0 ? 1 : -1) * 1.3; if (P.vy < -8 && !e.hy && !e.hv) e.hv = -6.8; }
+        // imita com atraso: corre no mesmo ritmo e dá um pulinho logo depois do formando
+        if (near < 220) {
+          v = (dx > 0 ? 1 : -1) * Math.min(1.8, Math.abs(P.vx) * 0.8 + 0.4);
+          if (P.vy < -8 && !e.mirror && !e.hy && !e.hv) e.mirror = 9;
+        }
+        if (e.mirror > 0 && --e.mirror === 0 && !e.hy && !e.hv) e.hv = -3.8;
       } else if (e.tipo === 'luxuria') {
         // solta corações que confundem a direção
         if (!e.cd && near < 260 && near > 40) {
@@ -1910,6 +1938,19 @@ function update() {
       }
     }
     shots = shots.filter(sh => sh.life > 0);
+    // vento contra em Assis
+    const wf = windAt(P.x + P.w / 2);
+    if (wf > 0 && !P.climb && !P.cart) {
+      const push = (P.onGround ? 0.9 : 1.25) * wf, nx = P.x - push, ty = Math.floor((P.y + P.h - 4) / T);
+      if (!solidAt(Math.floor(nx / T), ty) && !solidAt(Math.floor(nx / T), Math.floor((P.y + 4) / T))) P.x = nx;
+      if (tick % 3 === 0) particles.push({ x: W + 10, y: 40 + Math.random() * (H - 120), vx: -7 - Math.random() * 4, vy: (Math.random() - .5) * 0.6, life: 90, col: Math.random() < 0.3 ? '#7cc06a' : 'rgba(255,255,255,.7)', s: 2 + Math.random() * 2, g: 0 });
+    }
+    // labaredas no deserto
+    if (state === 'play') for (const v of ventsDef) {
+      const ph = ventPhase(v);
+      if (ph >= 90 && ph < 130 && Math.abs(v.x - cx) < 14 && P.y + P.h > 9 * T - 78) { if (isAuto()) { if (!invuln) { invuln = 60; P.vy = -5; P.onGround = false; sfx.hit(); } } else die('fogo'); }
+      if (ph === 90 && Math.abs(v.x - camX - W / 2) < W) sfx.crack();
+    }
     // cristais e meteoros
     if (!isAuto() && state === 'play' && P.y + P.h > 9 * T - 12)
       for (let tx = Math.floor((P.x + 6) / T); tx <= Math.floor((P.x + P.w - 6) / T); tx++) if (tiles[8][tx] === 'S') { die('cristal'); break; }
@@ -2633,6 +2674,13 @@ function drawTile(ch, tx, ty, x, y) {
     const dy = trap ? trap.dy : 0;
     if (dy > H) return;
     ctx.save(); ctx.translate(0, dy); drawGround(tx, ty, x, y, ty === 9); ctx.restore();
+  } else if (ch === 'I') {
+    const top = ty === 0 || tiles[ty - 1][tx] !== 'I';
+    const g = ctx.createLinearGradient(x, y, x + T, y + T); g.addColorStop(0, '#cfefff'); g.addColorStop(1, '#7ab8e8');
+    ctx.fillStyle = g; ctx.fillRect(x, y, T, T);
+    ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x + 4 + (tx % 3) * 6, y + 6); ctx.lineTo(x + 14 + (tx % 3) * 6, y + 18); ctx.moveTo(x + 20, y + 22); ctx.lineTo(x + 26, y + 28); ctx.stroke();
+    if (top) { ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y, T, 3); ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fillRect(x + 6 + (tx % 2) * 12, y + 4, 6, 2); }
   } else if (ch === 'L') {
     // trilho sobre postes
     ctx.fillStyle = '#3a2a22'; ctx.fillRect(x + 12, y + 10, 8, H - y);
@@ -2902,6 +2950,26 @@ function drawAtom(c) {
   ctx.strokeStyle = '#7ff6ff'; ctx.lineWidth = 1.3;
   for (let k = 0; k < 2; k++) { ctx.beginPath(); ctx.ellipse(x, y, 9, 3.5, tick * 0.05 + k * Math.PI / 2, 0, Math.PI * 2); ctx.stroke(); }
   ctx.fillStyle = '#ffd56e'; ctx.beginPath(); ctx.arc(x, y, 3.2, 0, Math.PI * 2); ctx.fill();
+}
+
+function drawVent(v) {
+  const x = v.x - camX, gy = 9 * T;
+  if (x < -40 || x > W + 40) return;
+  const ph = ventPhase(v);
+  ctx.fillStyle = '#3a2a22'; ctx.fillRect(x - 13, gy - 4, 26, 5);
+  ctx.fillStyle = '#ff9a4a'; for (let k = 0; k < 4; k++) ctx.fillRect(x - 10 + k * 6, gy - 3, 3, 2);
+  if (ph >= 60 && ph < 90) {
+    for (let k = 0; k < 4; k++) { const sy = gy - 6 - ((tick * 2 + k * 9) % 22); ctx.fillStyle = k % 2 ? '#ffd56e' : '#ff7a3a'; ctx.fillRect(x - 6 + (k * 7) % 14, sy, 2, 2); }
+  }
+  if (ph >= 90 && ph < 130) {
+    const hgt = 78 * Math.min(1, (ph - 88) / 6) * (ph > 122 ? (130 - ph) / 8 : 1);
+    const g = ctx.createLinearGradient(0, gy - hgt, 0, gy);
+    g.addColorStop(0, 'rgba(255,213,110,0)'); g.addColorStop(0.3, 'rgba(255,170,60,.9)'); g.addColorStop(1, 'rgba(255,70,40,.95)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - 12, gy);
+    for (let k = 0; k <= 6; k++) { const yy = gy - hgt + Math.sin(tick * 0.5 + k) * 6 * (k % 2 ? 1 : 0.4); ctx.lineTo(x - 12 + k * 4, yy + (k === 3 ? -8 : 0)); }
+    ctx.lineTo(x + 12, gy); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,240,200,.8)'; ctx.beginPath(); ctx.ellipse(x, gy - hgt * 0.35, 4, hgt * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+  }
 }
 
 function drawMeteor(m) {
@@ -3317,18 +3385,12 @@ function drawPhaseClear() {
 function drawRaizesBg(a) {
   ctx.save(); ctx.globalAlpha = a;
   ctx.fillStyle = '#f6a33b'; ctx.fillRect(0, 0, W, H);
-  // faixas marrons em curva, entrelaçadas como no cartaz
-  ctx.strokeStyle = '#4a3a33'; ctx.lineWidth = 30; ctx.lineCap = 'round';
-  const dx = 320, wob = Math.sin(tick * 0.01) * 6;
-  for (let i = -1; i <= Math.ceil(W / dx) + 1; i++) {
-    const x0 = i * dx + wob;
-    for (let j = -1; j <= 2; j++) {
-      const y0 = j * 176;
-      ctx.beginPath(); ctx.arc(x0, y0, 120, 0.25 * Math.PI, 0.75 * Math.PI); ctx.stroke();
-      ctx.beginPath(); ctx.arc(x0, y0 + 176, 120, 1.25 * Math.PI, 1.75 * Math.PI); ctx.stroke();
-    }
-  }
-  ctx.lineCap = 'butt';
+  // luz suave no centro e anéis discretos num laranja mais escuro
+  const vg = ctx.createRadialGradient(W / 2, H / 2, 60, W / 2, H / 2, W * 0.75);
+  vg.addColorStop(0, 'rgba(255,205,130,.35)'); vg.addColorStop(1, 'rgba(196,108,28,.5)');
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(170,92,24,.25)'; ctx.lineWidth = 12;
+  for (const r of [150, 215, 280]) { ctx.beginPath(); ctx.arc(W / 2, H / 2 + 20, r + Math.sin(tick * 0.02 + r) * 4, 0, Math.PI * 2); ctx.stroke(); }
   ctx.globalAlpha = a * 0.85; ctx.fillStyle = '#a3877a';
   ctx.font = '400 290px Georgia, "Times New Roman", serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText('02', W / 2, H / 2 + 24);
@@ -3439,6 +3501,7 @@ function render() {
   coins.forEach(c => { if (!c.got) drawAtom(c); });
   regra.forEach(drawRegraItem);
   meteorsDef.forEach(drawMeteor);
+  ventsDef.forEach(drawVent);
   enemies.forEach(drawEnemy);
   shots.forEach(drawShot);
   for (const c of carts) if (c !== P.cart) drawCart(c.x - camX, 9 * T, 0);
@@ -3464,6 +3527,30 @@ function render() {
     ctx.fillRect(0, 0, W, H);
   }
   if (state === 'warpout' && stateT < 14) { ctx.fillStyle = `rgba(255,255,255,${0.7 * (1 - stateT / 14)})`; ctx.fillRect(0, 0, W, H); }
+  // rajadas de vento em Assis
+  const wnd = state === 'play' ? windAt(P.x + P.w / 2) : 0;
+  if (wnd > 0) {
+    ctx.strokeStyle = 'rgba(60,90,140,' + (0.5 * wnd) + ')'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath();
+    for (let i = 0; i < 26; i++) {
+      const wy = 30 + rnd(i * 5 + 2) * (H - 80), len = 40 + rnd(i + 9) * 60;
+      const wx = ((rnd(i + 31) * (W + 200) - tick * (9 + rnd(i) * 5)) % (W + 200) + W + 200) % (W + 200) - 100;
+      ctx.moveTo(wx, wy); ctx.quadraticCurveTo(wx + len / 2, wy - 4, wx + len, wy);
+    }
+    ctx.stroke(); ctx.lineCap = 'butt';
+    ctx.font = '800 12px Orbitron, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,' + wnd + ')'; ctx.strokeStyle = 'rgba(30,40,80,' + (0.8 * wnd) + ')'; ctx.lineWidth = 3; ctx.strokeText('⟵ VENTO', P.x + P.w / 2 - camX, P.y - 30); ctx.fillText('⟵ VENTO', P.x + P.w / 2 - camX, P.y - 30);
+  }
+  // chuva e raios na Noite da Misericórdia
+  if (BIOMAS[curZone] === 'misericordia' && state !== 'phaseclear') {
+    ctx.strokeStyle = 'rgba(190,210,255,.45)'; ctx.lineWidth = 1.2; ctx.beginPath();
+    for (let i = 0; i < 90; i++) {
+      const rx = ((rnd(i + 11) * (W + 80) + tick * 2.2 - camX * 0.3) % (W + 80) + W + 80) % (W + 80) - 40;
+      const ry = ((rnd(i * 7 + 3) * H + tick * 9) % (H + 20)) - 10;
+      ctx.moveTo(rx, ry); ctx.lineTo(rx - 3, ry + 11);
+    }
+    ctx.stroke();
+    const lt = tick % 430;
+    if (lt < 10) { ctx.fillStyle = `rgba(230,240,255,${lt < 3 ? 0.55 : lt < 6 ? 0.1 : 0.35})`; ctx.fillRect(0, 0, W, H); if (lt === 0) sfx.boom(); }
+  }
   if (medoFlash > 0) { ctx.fillStyle = `rgba(8,0,24,${0.55 * medoFlash / 22})`; ctx.fillRect(0, 0, W, H); }
   if (state !== 'intro' && state !== 'title' && state !== 'conversa') drawHUD();
   if (state === 'conversa') drawConvo();
