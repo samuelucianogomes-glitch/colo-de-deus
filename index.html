@@ -252,7 +252,7 @@ body.solo .only-solo{display:block}
 
   <h2 class="sec-title only-formador">Vídeo para enviar</h2>
   <div class="video-panel only-formador">
-    <p class="hint">Escolha o formando na tripulação e grave. O jogo roda sozinho e vira um vídeo para baixar e mandar. O vídeo roda na velocidade normal, com tempo para ler cada balão (cerca de 2 minutos e meio; a pegadinha do Game Over é um pouco mais curta). A gravação acontece em tempo real: deixe esta aba aberta e visível até o fim. Adicione a foto antes, porque ela aparece no anúncio final.</p>
+    <p class="hint">Escolha o formando na tripulação e grave. O jogo roda sozinho e vira um vídeo para baixar e mandar. O vídeo junta os melhores momentos da missão, com cortes, e dura menos de 1 minuto (a pegadinha também). A gravação acontece em tempo real: deixe esta aba aberta e visível até o fim, cerca de 1 minuto. Adicione a foto antes, porque ela aparece no anúncio final.</p>
     <div class="row">
       <button class="btn" id="btnRecReal" type="button">Gravar vídeo da missão: <span id="recWho">Paulo Felipe</span></button>
       <button class="btn ghost" id="btnRecFake" type="button">Gravar pegadinha: Game Over</button>
@@ -946,8 +946,9 @@ $('btnViewToggle').addEventListener('click', () => { if (rec) return; enterSolo(
 /* ---------- Som ---------- */
 let ac = null, recDest = null;
 const muted = () => $('mute').checked;
+let ffMute = false;
 function tone(freq, dur, type = 'square', vol = 0.05, slide = 0, delay = 0) {
-  if (!ac || (muted() && !recDest)) return;
+  if (!ac || ffMute || (muted() && !recDest)) return;
   const t = ac.currentTime + delay;
   const o = ac.createOscillator(), g = ac.createGain();
   o.type = type; o.frequency.setValueAtTime(freq, t);
@@ -1125,6 +1126,7 @@ function startAttempt(n) {
   $('libBox').hidden = true;
   camX = Math.max(0, Math.min(COLS * T - W, P.x - W * 0.38));
   state = 'play'; stateT = 0; banner = 220;
+  if (rec) rec.hold = n === 1 ? 150 : 80;
   ovIntro.hidden = ovFell.hidden = ovWon.hidden = true;
   $('touch').hidden = isAuto();
   curZone = zoneAt(P.x); zoneBanner = 0;
@@ -1282,6 +1284,8 @@ function update() {
   if (banner > 0 && state === 'play') banner--;
   if (zoneBanner > 0 && state === 'play') zoneBanner--;
   if (saintBan && state === 'play' && zoneBanner <= 0 && !(banner > 0 && attempt === 1) && ++saintBan.t > 330) saintBan = null;
+  if (rec && saintBan && saintBan.t === 1) rec.hold = Math.max(rec.hold, 170);
+  if (rec && state === 'play' && rec.hold > 0) rec.hold--;
   for (const k in crumble) { const c = crumble[k]; c.vy += 0.25; c.dy += c.vy; }
   if (trap) { trap.vy += 0.25; trap.dy += trap.vy; }
   if (medoFlash > 0) medoFlash--;
@@ -1399,6 +1403,12 @@ function update() {
       if (lastFallInPit) pitFallen = true;
       state = 'falling'; stateT = 0; sfx.fall();
     }
+    if (rec && state === 'play') {
+      // chegando na ponte, na armadilha ou no foguete: esses momentos entram no vídeo
+      if (!pitFallen && cx > pitA - 110 && cx < pitB) rec.hold = Math.max(rec.hold, 2);
+      if (trapArmed() && cx > trapA - 110 && cx < trapB) rec.hold = Math.max(rec.hold, 2);
+      if (cx > finishX - 90) rec.hold = Math.max(rec.hold, 2);
+    }
     if (state === 'play' && cx >= finishX) { state = 'winning'; stateT = 0; sfx.warp(); }
   } else if (state === 'story') {
     if (stateT > storyDur || skipStory) closeStory();
@@ -1418,7 +1428,7 @@ function update() {
   } else if (state === 'warpout') {
     // sai do túnel do outro lado
     P.scale = Math.min(1, P.scale + 0.06);
-    if (P.scale >= 1 && stateT > 18) { state = 'play'; stateT = 0; }
+    if (P.scale >= 1 && stateT > 18) { state = 'play'; stateT = 0; if (rec) rec.hold = 100; }
   } else if (state === 'falling') {
     P.vy = Math.min(P.vy + G, 10); P.y += P.vy;
     if (stateT > 70) {
@@ -2791,13 +2801,41 @@ function render() {
   else if (state === 'gameover') drawGameOver();
 }
 
+/* ---------- Vídeo de melhores momentos ---------- */
+function recWants() {
+  if (!rec) return true;
+  switch (state) {
+    case 'title': case 'warpin': case 'warpout': case 'falling': case 'gameover': case 'won': case 'winning': return true;
+    case 'phaseclear': return stateT < 55;
+    case 'fell': return stateT < 130;
+    case 'landing': return stateT > 85;
+    case 'story': return !!storyItem && storyItem.titulo === 'Maior que a queda' && stateT < 210;
+    case 'play': return rec.hold > 0;
+  }
+  return false;
+}
+// pula o que não entra (gravação pausada e sem som) e marca um corte
+function recDirector() {
+  if (!rec || rec.stopping) return;
+  let skipped = 0;
+  while (rec && !rec.stopping && !recWants() && skipped < 900) {
+    if (rec.mr.state === 'recording') { try { rec.mr.pause(); } catch (e) {} }
+    ffMute = true; update(); skipped++;
+  }
+  ffMute = false;
+  if (skipped && rec) { rec.flash = 12; acc = 0; }
+  if (rec && !rec.stopping && recWants() && rec.mr.state === 'paused') { try { rec.mr.resume(); } catch (e) {} }
+}
+
 /* ---------- Loop ---------- */
 let last = performance.now(), acc = 0;
 const STEP = 1000 / 60;
 function frame(now) {
   acc += Math.min(100, now - last); last = now;
-  while (acc >= STEP) { for (let k = 0; k < ups(); k++) update(); acc -= STEP; }
+  recDirector();
+  while (acc >= STEP) { for (let k = 0; k < ups(); k++) update(); acc -= STEP; if (rec && !recWants()) break; }
   render();
+  if (rec && rec.flash > 0) { ctx.setTransform(S, 0, 0, S, 0, 0); ctx.fillStyle = `rgba(255,255,255,${0.55 * rec.flash / 12})`; ctx.fillRect(0, 0, W, H); rec.flash--; }
   requestAnimationFrame(frame);
 }
 selectPerson(0);
@@ -2841,7 +2879,7 @@ function startRecording(kind) {
   const chunks = [];
   mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   mr.onstop = () => finishRecording();
-  rec = { kind, mr, stream, chunks, mime, stopping: false, cancel: false };
+  rec = { kind, mr, stream, chunks, mime, stopping: false, cancel: false, hold: 0, flash: 0 };
   ovIntro.hidden = ovFell.hidden = ovWon.hidden = storyEl.hidden = $('ovRec').hidden = true;
   $('recBadgeTxt').textContent = kind === 'fake' ? 'Gravando a pegadinha' : 'Gravando';
   setRecUI(true);
