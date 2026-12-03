@@ -1320,6 +1320,7 @@ let enc = null;
 const ups = () => 1;
 const keys = { left: false, right: false, jump: false, up: false, down: false };
 const isAuto = () => !!rec || $('modeAuto').checked;
+const holdMsg = () => !isAuto();
 const person = () => PEOPLE[cur];
 
 function placeAt(x) { P.h = 46; P.crouch = P.climb = P.dbl = false; P.plat = null; P.cart = null; P.coaster = null; P.chute = false; P.x = x; P.y = 9 * T - P.h; P.vx = 0; P.vy = 0; P.onGround = true; P.face = 1; P.scale = 1; }
@@ -1734,14 +1735,14 @@ function updateEncounter() {
   if (e.i === 1 && !e.offered) {
     // a oferta: o formando entrega os átomos coletados
     const auto = isAuto();
-    if ((auto && e.t > 45) || (!auto && (skipStory || keys.jump || e.t > 900))) {
+    if ((auto && e.t > 45) || (!auto && (skipStory || keys.jump))) {
       e.offered = true; e.t = 0; e.fly = 0; skipStory = false; keys.jump = false; sfx.bell();
     }
     return;
   }
   if (e.i === 5 && e.t === 1) { e.fonte = 0; sfx.win(); }
   if (e.offered && e.i === 1 && e.fly % 3 === 0 && e.fly < Math.min(e.n, 24) * 3) sfx.coin();
-  if (e.t > encLineDur(e.lines[e.i]) || (!rec && skipStory && e.t > 20)) {
+  if ((!holdMsg() && e.t > encLineDur(e.lines[e.i])) || (!rec && skipStory && e.t > 20)) {
     skipStory = false; e.t = 0; e.i++;
     if (e.i >= e.lines.length) { e.step = 'light'; e.t = 0; }
   }
@@ -1882,7 +1883,7 @@ function startConvo() {
 function updateConvo() {
   const c = convo; c.t++;
   const L = c.lines[c.i], dur = isAuto() ? 70 + L.length * 2.2 : 150 + L.length * 2.8;
-  if (c.t > dur || (skipStory && c.t > 15)) {
+  if ((!holdMsg() && c.t > dur) || (skipStory && c.t > 15)) {
     skipStory = false; c.i++; c.t = 0;
     if (c.i >= c.lines.length) { convo = null; startAttempt(1); }
   }
@@ -2165,7 +2166,7 @@ function update() {
     }
     if (state === 'play' && cx >= finishX) { setCrouch(false); P.climb = false; state = 'winning'; stateT = 0; sfx.warp(); }
   } else if (state === 'story') {
-    if (stateT > storyDur || skipStory) closeStory();
+    if ((!holdMsg() && stateT > storyDur) || (skipStory && stateT > 12)) closeStory();
   } else if (state === 'warpin') {
     // entra no túnel: caminha até o portal e encolhe girando
     const target = warpX - P.w / 2;
@@ -2173,7 +2174,7 @@ function update() {
     else { physics(0, false, false); P.scale = Math.max(0, P.scale - 0.035); }
     if (P.scale <= 0) { state = 'phaseclear'; stateT = 0; skipStory = false; sfx.clear(); }
   } else if (state === 'phaseclear') {
-    if (stateT > DUR.clear || skipStory) {
+    if ((!holdMsg() && stateT > DUR.clear) || (skipStory && stateT > 12)) {
       const nova = zones[nextZone].fase !== zones[curZone].fase;
       curZone = nextZone; state = 'warpout'; stateT = 0; skipStory = false;
       P.x = warpX - P.w / 2; P.y = 9 * T - P.h; P.vx = P.vy = 0; P.onGround = true; P.face = 1; P.scale = 0;
@@ -4147,7 +4148,7 @@ const keyMap = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'ri
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT' && e.target.type === 'text') return;
   if (rec) return;
-  if ((state === 'story' || state === 'phaseclear' || state === 'encounter' || state === 'conversa') && (e.code === 'Space' || e.code === 'Enter')) { skipStory = true; e.preventDefault(); return; }
+  if ((state === 'story' || state === 'phaseclear' || state === 'encounter' || state === 'conversa') && (e.code === 'Space' || e.code === 'Enter')) { if (!e.repeat) skipStory = true; e.preventDefault(); return; }
   const k = keyMap[e.code];
   if (k) {
     keys[k] = true;
@@ -4158,7 +4159,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { const k = keyMap[e.code]; if (k) keys[k] = false; });
 document.querySelectorAll('.tbtn').forEach(b => {
   const k = b.dataset.k;
-  const on = e => { e.preventDefault(); if (state === 'story') skipStory = true; keys[k] = true; if (k === 'jump') jumpEdge = true; b.classList.add('on'); };
+  const on = e => { e.preventDefault(); if (state === 'story' || state === 'phaseclear' || state === 'encounter' || state === 'conversa') skipStory = true; keys[k] = true; if (k === 'jump') jumpEdge = true; b.classList.add('on'); };
   const off = e => { e.preventDefault(); keys[k] = false; b.classList.remove('on'); };
   b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off);
   b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
