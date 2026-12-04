@@ -1148,7 +1148,7 @@ let mplatsDef = [], mplats = [], mpits = [], dgaps = [], cps = [], jumpEdge = fa
 const DESAFIO = ['montanharussa', ['plataformas', 'barco'], 'paraquedas', 'caverna', ['duplo', 'tunel'], 'carrinho'];
 let tunnelsDef = [];
 let coastersDef = [], coasters = [], chutesDef = [], chutes = [];
-let cartsDef = [], carts = [];
+let cartsDef = [], carts = [], desafRec = [];
 let ventsDef = [], windZones = [];
 const EW = 26, EH = 28;
 function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -1158,7 +1158,7 @@ function buildLevel(p) {
   const R = (a, b) => a + Math.floor(rng() * (b - a + 1));
   tiles = [...Array(ROWS)].map(() => Array(MAXC).fill('.'));
   markers = []; coinsDef = []; signs = []; enemiesDef = []; rocketsDef = []; regraDef = []; meteorsDef = []; saintsDef = [];
-  mplatsDef = []; mpits = []; dgaps = []; cps = []; cartsDef = []; ventsDef = []; windZones = []; coastersDef = []; chutesDef = []; tunnelsDef = [];
+  mplatsDef = []; mpits = []; dgaps = []; cps = []; desafRec = []; cartsDef = []; ventsDef = []; windZones = []; coastersDef = []; chutesDef = []; tunnelsDef = [];
   const ground = (a, b) => { for (let c = a; c <= b; c++) { tiles[9][c] = '#'; tiles[10][c] = '#'; } };
   const col = (c, h) => { for (let i = 0; i < h; i++) tiles[8 - i][c] = 'B'; };
   const coin = (c, r) => coinsDef.push({ x: c * T + 16, y: r * T + 16 });
@@ -1197,7 +1197,7 @@ function buildLevel(p) {
     x += L;
     // desafio no fim do trecho: plataformas que andam, escada, caverna (abaixar) ou salto duplo
     for (const ds of last ? [] : [].concat(DESAFIO[zi] || [])) {
-    cps.push((x - 2) * T);
+    cps.push((x - 2) * T); desafRec.push({ ds, a: (x - 2) * T, seen: false });
     if (ds === 'montanharussa') {
       // montanha-russa longa sobre o espaço
       const a = x, N = 60, X0 = (a + 4) * T, X1 = X0 + N * T;
@@ -1320,6 +1320,13 @@ let enc = null;
 const ups = () => 1;
 const keys = { left: false, right: false, jump: false, up: false, down: false };
 const isAuto = () => !!rec || $('modeAuto').checked;
+const VIDEO_ROTEIRO = {
+  paulo:  { chegadas: [1, 2, 6], santos: [6], desafios: { montanharussa: 300 }, historias: [1] },
+  pierre: { chegadas: [2, 3, 6], santos: [4, 6], desafios: { barco: 300 }, historias: [2] },
+  luiz:   { chegadas: [1, 3, 6], santos: [5, 6], desafios: { paraquedas: 300 }, historias: [3] },
+  vitor:  { chegadas: [2, 4, 6], santos: [1, 6], desafios: { tunel: 170, carrinho: 230 }, historias: [4] }
+};
+const roteiro = () => rec && VIDEO_ROTEIRO[person().id] || null;
 const holdMsg = () => !isAuto();
 const person = () => PEOPLE[cur];
 
@@ -1365,7 +1372,7 @@ function startAttempt(n) {
     coins = coinsDef.map(c => ({ ...c, got: false })); coinCount = 0;
     markers.forEach(m => m.seen = false); pitFallen = false;
     lastDeath = null; lastFallInPit = lastFallInTrap = false;
-    saintsDef.forEach(sd => sd.seen = false); saintBan = null;
+    saintsDef.forEach(sd => sd.seen = false); saintBan = null; desafRec.forEach(d => d.seen = false);
     resetJourney();
     placeAt(64);
   } else if (lastFallInPit || lastFallInTrap) placeAt(respawnX);
@@ -1924,7 +1931,7 @@ function update() {
   if (banner > 0 && state === 'play') banner--;
   if (zoneBanner > 0 && state === 'play') zoneBanner--;
   if (saintBan && state === 'play' && zoneBanner <= 0 && !(banner > 0 && attempt === 1) && ++saintBan.t > 330) saintBan = null;
-  if (rec && saintBan && saintBan.t === 1) rec.hold = Math.max(rec.hold, 110);
+  if (rec && saintBan && saintBan.t === 1 && (!roteiro() || roteiro().santos.includes(ZONA_SANTO.indexOf(saintBan.k)))) rec.hold = Math.max(rec.hold, 110);
   if (rec && state === 'play' && rec.hold > 0) rec.hold--;
   for (const k in crumble) { const c = crumble[k]; c.vy += 0.25; c.dy += c.vy; }
   if (trap) { trap.vy += 0.25; trap.dy += trap.vy; }
@@ -2149,6 +2156,7 @@ function update() {
       popups.push({ x: g.x, y: g.y - 26, text: g.label, col: GOLD, life: 120 });
     }
     for (const sd of saintsDef) if (!sd.seen && cx > sd.x - 150) { sd.seen = true; saintBan = { k: sd.k, t: 0 }; sfx.bell(); }
+    if (roteiro()) for (const d of desafRec) if (!d.seen && cx > d.a) { d.seen = true; const h = roteiro().desafios[d.ds]; if (h) rec.hold = Math.max(rec.hold, h); }
     const zk = zoneAt(cx);
     if (state === 'play' && zk > curZone) { state = 'warpin'; stateT = 0; nextZone = zk; warpX = zones[zk].px; sfx.warp(); }
     if (state === 'play') for (const m of markers) if (!m.seen && P.onGround && cx >= m.x) { m.seen = true; openStory(m.item, m.n + ' de ' + m.total + (m.item.label ? ' · ' + m.item.label : '')); break; }
@@ -2183,7 +2191,7 @@ function update() {
   } else if (state === 'warpout') {
     // sai do túnel do outro lado
     P.scale = Math.min(1, P.scale + 0.06);
-    if (P.scale >= 1 && stateT > 18) { state = 'play'; stateT = 0; if (rec) rec.hold = 55; }
+    if (P.scale >= 1 && stateT > 18) { state = 'play'; stateT = 0; if (rec && (!roteiro() || roteiro().chegadas.includes(curZone))) rec.hold = 55; }
   } else if (state === 'falling') {
     // derrubado vira fantasminha e sobe; quem cai no buraco continua caindo
     if (lastDeath) P.y -= 1.3; else { P.vy = Math.min(P.vy + G, 10); P.y += P.vy; }
@@ -3567,8 +3575,8 @@ function centerText(t, y, font, col) { ctx.font = font; ctx.textAlign = 'center'
 
 function drawStoryCanvas() {
   const it = storyItem; if (!it) return;
-  const bw = 580, x0 = (W - bw) / 2, y0 = 14, tx = x0 + 128, tw = bw - 146;
-  const sumario = false;
+  const bw = Math.min(580, W - 20), x0 = (W - bw) / 2, y0 = 14, tx = x0 + 128, tw = bw - 146;
+  const sumario = !!rec && !!it.curto && it.titulo !== 'Maior que a queda';
   ctx.font = sumario ? '800 19px Nunito, sans-serif' : '700 15px Nunito, sans-serif'; const lines = wrapLines(sumario ? it.curto : it.sub, tw);
   const h = Math.max(122, 62 + lines.length * 19 + 14);
   const a = Math.min(1, stateT / 12);
@@ -3864,12 +3872,13 @@ function render() {
 function recWants() {
   if (!rec) return true;
   switch (state) {
-    case 'title': case 'warpin': case 'warpout': case 'falling': case 'gameover': case 'won': case 'encounter': return true;
+    case 'warpin': case 'warpout': return !roteiro() || roteiro().chegadas.includes(state === 'warpin' ? nextZone : curZone);
+    case 'title': case 'falling': case 'gameover': case 'won': case 'encounter': return true;
     case 'winning': return stateT > 40;
-    case 'phaseclear': return stateT < 30;
+    case 'phaseclear': return stateT < 30 && (!roteiro() || roteiro().chegadas.includes(nextZone));
     case 'fell': return stateT < 95;
     case 'landing': return stateT > 170;
-    case 'story': return !!storyItem && storyItem.titulo === 'Maior que a queda' && stateT < 165;
+    case 'story': return !!storyItem && ((storyItem.titulo === 'Maior que a queda' && stateT < 165) || (stateT < 200 && !!roteiro() && roteiro().historias.some(zi => markers[zi] && markers[zi].item === storyItem)));
     case 'play': return rec.hold > 0;
   }
   return false;
